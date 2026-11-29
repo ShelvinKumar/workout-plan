@@ -624,9 +624,24 @@ function onUser(user){
       if (!d || !d.setup){ S.screen = "setup"; if (!S.draft) S.draft = defaultDraft(); }
       else if (S.screen === "loading" || S.screen === "setup"){ S.screen = "app"; if (!S.mode) S.mode = lsGet("wo:mode") || d.equip || "gym"; }
       subscribeTicks(); syncHist(); if (S.screen === "app" || S.screen === "profile") softRender(); else render();
+      if (d && d.setup) stepsFromLink();
     }, function(){ toast("Can't load your profile – check your connection."); }));
     unsubs.push(S.fb.sub("team/main", function(d){ onTeam(d); }, function(){ onTeam(null); }));
   });
+}
+/* Steps from a link: ...workout-plan/?steps=8432 (an iPhone Shortcut reads Apple Health and opens this).
+   Saves today's steps (keeps the higher number if the day already has more), then tidies the address bar. */
+function stepsFromLink(){
+  if (S.stepsLinkDone) return; S.stepsLinkDone = true;
+  var m = location.search.match(/[?&]steps=([^&]*)/); if (!m) return;
+  var n = parseInt(decodeURIComponent(m[1]).replace(/[^0-9.]/g, "").split(".")[0], 10);
+  try { history.replaceState(null, "", location.pathname + location.search.replace(/([?&])steps=[^&]*&?/, "$1").replace(/[?&]$/, "") + location.hash); } catch(e){}
+  if (!(n >= 0 && n <= 100000)) return;
+  var sm = JSON.parse(JSON.stringify(S.profile.steps || {})), sk = dk(S.now), cut = dk(addDays(S.now, -70));
+  if ((sm[sk] || 0) > n){ toast("Steps already up to date (" + sm[sk].toLocaleString() + ")"); return; }
+  sm[sk] = n; for (var k in sm) if (sm.hasOwnProperty(k) && k < cut) delete sm[k];
+  S.profile.steps = sm; S.profile.at = Date.now(); cachePut(); softRender(); toast("Steps updated from Health: " + n.toLocaleString());
+  if (!S.offline) S.fb.update(uPath(), {steps:sm, at:S.profile.at}).catch(function(){});
 }
 function authError(e){
   var c = (e && e.code) || "";
@@ -1422,7 +1437,7 @@ function vBody(){
   var stp = (p.steps || {})[tk] || 0, stT = stepTarget(p);
   h += '<div class="h2">Steps today</div><div class="card"><div class="row"><b>'+stp.toLocaleString()+' / '+stT.toLocaleString()+'</b><span class="small muted">'+(stp >= stT ? "Done 👟" : (stT - stp).toLocaleString()+" to go")+'</span></div>';
   h += '<div class="bar"><i style="width:'+Math.min(100, Math.round(stp*100/stT))+'%"></i></div>';
-  h += '<div class="two" style="margin-top:8px"><input class="in" id="trk_s" type="number" inputmode="numeric" placeholder="Steps so far (from your phone)"><button class="btn" style="margin-top:0" data-act="stepsSet">Save</button></div></div>';
+  h += '<div class="two" style="margin-top:8px"><input class="in" id="trk_s" type="number" inputmode="numeric" placeholder="Steps so far"><button class="btn" style="margin-top:0" data-act="stepsSet">Save</button></div></div>';
   // Check-in
   var dg = diagnose(p); S.lastDiag = dg;
   var lastCk = p.ck && p.ck.at ? parseYmd(p.ck.at) : null, ckDone = lastCk && daysBetween(lastCk, S.now) < 7;
