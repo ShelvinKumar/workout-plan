@@ -254,6 +254,7 @@ label.f{display:block;font-size:13px;font-weight:600;color:var(--muted);margin:1
 (function(){
 "use strict";
 var CFG = window.APP_CONFIG || {};
+var APP_VERSION = "2.0 (29 Nov 2026)";
 var CYCLE = CFG.cycleWeeks || 13;
 var ADMIN = (CFG.adminEmail || "").toLowerCase();
 
@@ -1525,7 +1526,7 @@ function vProfile(){
   h += '<div class="h2">Your plan</div><div class="card small">'+esc((GOALS[p.goal]||GOALS.general).label)+' · '+esc(EXP[p.exp])+' · '+trainDays(p).length+' days · '+p.mins+' min'+(lowImpactStart(p)?'<br>Lower-impact versions are switched on to start.':'')+'</div>';
   h += formHTML(S.draft, false);
   h += installCard();
-  h += '<div class="h2">Account</div><div class="card"><div class="small muted">Signed in as '+esc(S.user.email)+'</div>';
+  h += '<div class="h2">Account</div><div class="card"><div class="small muted">Signed in as '+esc(S.user.email)+'</div><div class="small muted">App version '+APP_VERSION+'</div>';
   h += '<button class="btn ghost" data-act="changePw">Change password</button><button class="btn danger" data-act="signOut">Sign out</button></div>';
   return h + '<div class="savebar" id="savebar"></div>';
 }
