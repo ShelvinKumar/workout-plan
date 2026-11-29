@@ -1,5 +1,5 @@
 // Workout Plan – offline support. Pages load fresh when online and fall back to the saved copy when offline.
-var CACHE = "wo-v1";
+var CACHE = "wo-v2";
 var SHELL = ["./", "index.html", "config.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-180.png"];
 self.addEventListener("install", function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) {
