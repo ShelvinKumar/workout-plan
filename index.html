@@ -115,6 +115,9 @@ main{flex:1 1 auto;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:14px
 .ease{margin:8px 0 2px}
 .ebtn{display:inline-block;margin:6px 6px 0 0;padding:7px 12px;border-radius:999px;border:1px solid var(--accent);background:var(--accent);color:#fff;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
 .ebtn.ghost{background:transparent;color:var(--accent)}
+.diag{margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--chip)}
+.diag.ok b{color:var(--ok)}
+.diag.warn b{color:var(--warn)}
 .etag{font-size:11px;font-weight:700;color:#2b8a3e;margin-left:6px}
 
 .chips{display:flex;overflow-x:auto;margin:0 -2px 10px;padding-bottom:2px}
@@ -188,7 +191,7 @@ label.f{display:block;font-size:13px;font-weight:600;color:var(--muted);margin:1
 .vbtn{border:0;background:rgba(0,0,0,.08);color:inherit;border-radius:10px;padding:10px 12px;font:inherit;font-weight:700;cursor:pointer}
 .me .vbtn{background:rgba(255,255,255,.2)}
 .savebar{position:-webkit-sticky;position:sticky;bottom:0;margin:14px -16px -16px;padding:12px 16px;background:var(--card);border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;font-size:14px;font-weight:700}
-.savebar.saved{color:var(--ok)}
+.savebar.hide{display:none}
 .savebar.err{color:var(--warn)}
 .savebar .btn{width:auto;margin:0;padding:8px 14px}
 .upd{position:absolute;left:12px;right:12px;bottom:76px;z-index:30;border:0;border-radius:12px;padding:12px;background:var(--accent);color:#fff;font:inherit;font-weight:700;box-shadow:var(--shadow)}
@@ -403,11 +406,11 @@ function weekPlan(p, monday){
 }
 function pick(v,i){ return typeof v === "string" ? v : v[i]; }
 function roundStep(kg, units, dir){
-  var step = units==="imperial" ? 5/2.20462 : 2.5;
+  var step = false ? 5/2.20462 : 2.5;
   var f = dir>0 ? Math.ceil : (dir<0 ? Math.floor : Math.round);
   return Math.max(step, f(kg/step - 1e-9)*step);
 }
-function fmtW(kg, units){ return units==="imperial" ? Math.round(kg*2.20462)+" lb" : (Math.round(kg*10)/10)+" kg"; }
+function fmtW(kg, units){ return false ? Math.round(kg*2.20462)+" lb" : (Math.round(kg*10)/10)+" kg"; }
 function fmtRest(sec){ if (!sec) return ""; if (sec < 120) return sec+" s"; var m = sec/60; return (Math.round(m*2)/2)+" min"; }
 function inst(id, p, mode, ph){
   var inj = p.inj || {}, lowImp = !!(inj.impact || lowImpactStart(p)), x = LIB[id], rid = id, guard = 0;
@@ -531,7 +534,7 @@ function suggestion(e, p){
   if (e.load){
     var base = (L && L.w) ? L.w : e.seed, txt;
     if (L && L.rpe){
-      if (L.rpe <= 6) base = Math.max(roundStep(base*1.05, p.units, 1), base + (p.units==="imperial"?5/2.20462:2.5));
+      if (L.rpe <= 6) base = Math.max(roundStep(base*1.05, p.units, 1), base + (false?5/2.20462:2.5));
       else if (L.rpe >= 9) base = roundStep(base*0.95, p.units, -1);
       txt = "Try "+fmtW(base,p.units)+" (last: "+fmtW(L.w,p.units)+" × "+L.r+" @ RPE "+L.rpe+")";
     } else txt = "Start around "+fmtW(base,p.units)+" – adjust if it feels too light or heavy";
@@ -924,7 +927,7 @@ function flushSave(){ if (saveT){ clearTimeout(saveT); saveT = null; autoSave();
 function paintSaveBar(){
   var b = document.getElementById("savebar"); if (!b) return;
   var st = S.saveState || "saved";
-  b.className = "savebar " + (st === "saved" ? "saved" : (st === "err" ? "err" : ""));
+  b.className = "savebar " + (st === "saved" ? "hide" : (st === "err" ? "err" : ""));
   b.innerHTML = st === "saving" ? "<span>Saving…</span>" : st === "pending" ? '<span>Unsaved changes</span><button class="btn" data-act="saveNow">Save now</button>' :
     st === "err" ? '<span>'+esc(S.saveMsg)+' Not saved yet.</span>' : "<span>✓ All changes saved</span>";
 }
@@ -933,7 +936,7 @@ function autoSave(){
   if (S.screen !== "profile" || !S.profile) return;
   var d = readForm(), err = validate(d);
   if (err){ S.saveState = "err"; S.saveMsg = err; paintSaveBar(); return; }
-  var p = S.profile, data = {name:d.name, units:d.units, h:Math.round(d.h*10)/10, w:Math.round(d.w*10)/10, age:d.age, sex:d.sex, goal:d.goal, exp:d.exp, days:d.days.map(Boolean), mins:d.mins, equip:d.equip, inj:JSON.parse(JSON.stringify(d.inj))};
+  var p = S.profile, data = {name:d.name, units:"metric", h:Math.round(d.h*10)/10, w:Math.round(d.w*10)/10, age:d.age, sex:d.sex, goal:d.goal, exp:d.exp, days:d.days.map(Boolean), mins:d.mins, equip:d.equip, inj:JSON.parse(JSON.stringify(d.inj)), gw:d.gw > 0 ? Math.round(d.gw*10)/10 : null, pmode:d.gw > 0 ? (d.pmode === "date" ? "date" : (p.pmode === "keep" && d.pmode !== "date" && JSON.stringify(d.gw > 0 ? Math.round(d.gw*10)/10 : null) === JSON.stringify(p.gw) ? "keep" : "pace")) : null, rate:d.rate || 0.5, gdate:d.gdate || null};
   var changed = {}, any = false;
   for (var k in data) if (JSON.stringify(data[k]) !== JSON.stringify(p[k])){ changed[k] = data[k]; any = true; }
   if (!any){ S.saveState = "saved"; paintSaveBar(); return; }
@@ -945,7 +948,14 @@ function autoSave(){
   if (S.offline) fin(); else S.fb.set(uPath(), changed, true).then(fin, function(){ S.saveState = "err"; S.saveMsg = "No connection."; paintSaveBar(); });
 }
 document.getElementById("view").addEventListener("input", function(ev){ if (S.screen === "profile" && ev.target.id && /^f_/.test(ev.target.id) && ev.target.tagName === "INPUT" && ev.target.type !== "checkbox") queueSave(1500); });
-document.getElementById("view").addEventListener("change", function(ev){ if (S.screen === "profile" && ev.target.id && /^f_/.test(ev.target.id)) queueSave(ev.target.tagName === "SELECT" || ev.target.type === "checkbox" ? 150 : 400); });
+document.getElementById("view").addEventListener("change", function(ev){
+  var id = ev.target.id || "";
+  if ((S.screen === "profile" || S.screen === "setup") && /^f_(gw|pmode|rate|gdate|w)$/.test(id)){
+    // dropdowns redraw straight away (to show the date or pace field); typed fields redraw once you leave the form, so a tap into the next box isn't lost
+    if (ev.target.tagName === "SELECT"){ readForm(); S.skipRead = true; render(); } else { readForm(); S.pendingRender = true; setTimeout(function(){ if (S.pendingRender && (!busy() || formIdle())) render(); }, 80); }
+  }
+  if (S.screen === "profile" && /^f_/.test(id)) queueSave(ev.target.tagName === "SELECT" || ev.target.type === "checkbox" ? 150 : 400);
+});
 window.addEventListener("pagehide", function(){ flushSave(); });
 document.addEventListener("visibilitychange", function(){ if (document.hidden) flushSave(); });
 
@@ -953,13 +963,11 @@ function draftFromProfile(p){
   var d = JSON.parse(JSON.stringify(p)); d.inj = d.inj || {}; return d;
 }
 function formHTML(d, setup){
-  var imp = d.units === "imperial", h = "";
+  var imp = false, h = "";
   var totalIn = d.h/2.54, ft = Math.floor(totalIn/12), inch = Math.round(totalIn - ft*12); if (inch===12){ft++;inch=0;}
   h += '<div class="h2">1 · Your body stats</div><div class="card">';
   h += '<label class="f" for="f_name">First name (only you see this)</label><input class="in" id="f_name" maxlength="30" value="'+esc(d.name)+'">';
-  h += '<label class="f">Units</label><div class="chips wrap"><button data-act="units" data-v="metric" class="'+(!imp?"on":"")+'">kg · cm</button><button data-act="units" data-v="imperial" class="'+(imp?"on":"")+'">lb · ft/in</button></div>';
-  if (imp) h += '<label class="f">Height</label><div class="two"><input class="in" id="f_hft" type="number" inputmode="numeric" min="3" max="7" value="'+ft+'" aria-label="Feet"><input class="in" id="f_hin" type="number" inputmode="numeric" min="0" max="11" value="'+inch+'" aria-label="Inches"></div>';
-  else h += '<label class="f" for="f_h">Height (cm)</label><input class="in" id="f_h" type="number" inputmode="decimal" value="'+Math.round(d.h)+'">';
+  h += '<label class="f">Height (ft / in)</label><div class="two"><input class="in" id="f_hft" type="number" inputmode="numeric" min="3" max="7" value="'+ft+'" aria-label="Feet"><input class="in" id="f_hin" type="number" inputmode="numeric" min="0" max="11" value="'+inch+'" aria-label="Inches"></div>';
   h += '<label class="f" for="f_w">Body weight ('+(imp?"lb":"kg")+') – weigh in the morning, before eating</label><input class="in" id="f_w" type="number" inputmode="decimal" step="0.1" value="'+(imp?Math.round(d.w*2.20462*10)/10:Math.round(d.w*10)/10)+'">';
   h += '<div class="two"><div><label class="f" for="f_age">Age</label><input class="in" id="f_age" type="number" inputmode="numeric" value="'+esc(d.age)+'"></div>';
   h += '<div><label class="f" for="f_sex">Sex (for calorie maths)</label><select class="in" id="f_sex">'+
@@ -967,7 +975,18 @@ function formHTML(d, setup){
   h += '<div class="h2">2 · Goal, level and schedule</div><div class="card">';
   h += '<label class="f" for="f_goal">Main goal</label><select class="in" id="f_goal">';
   for (var g in GOALS) h += opt(g, GOALS[g].label, d.goal);
-  h += '</select><label class="f" for="f_exp">Experience (be honest – Beginner keeps loads safe)</label><select class="in" id="f_exp">';
+  h += '</select>';
+  var gwv = d.gw > 0 ? (imp ? Math.round(d.gw*2.20462*10)/10 : Math.round(d.gw*10)/10) : "";
+  h += '<label class="f" for="f_gw">Goal weight ('+(imp?"lb":"kg")+') – optional</label><input class="in" id="f_gw" type="number" inputmode="decimal" step="0.1" placeholder="e.g. '+(imp?"180":"80")+'" value="'+gwv+'">';
+  if (d.gw > 0){
+    var pm = d.pmode === "date" ? "date" : "pace";
+    h += '<label class="f" for="f_pmode">How to get there</label><select class="in" id="f_pmode">'+opt("pace","Steady weekly pace",pm)+opt("date","By a target date",pm)+'</select>';
+    if (pm === "date") h += '<label class="f" for="f_gdate">Target date</label><input class="in" id="f_gdate" type="date" min="'+ymd(addDays(S.now,14))+'" value="'+esc(d.gdate || ymd(addDays(S.now, 84)))+'">';
+    else { h += '<label class="f" for="f_rate">Weekly pace</label><select class="in" id="f_rate">'; [0.25,0.5,0.75].forEach(function(r){ h += opt(r, (imp ? (r*2.2).toFixed(1)+" lb" : r+" kg")+" a week"+(r===0.5?" (recommended)":""), d.rate || 0.5); }); h += '</select>'; }
+    var pv = JSON.parse(JSON.stringify(S.profile || {})); for (var dk2 in d) pv[dk2] = d[dk2]; var gi2 = goalInfo(pv);
+    if (gi2) h += '<div class="small muted" style="margin-top:6px">'+(gi2.dir === "keep" ? "You're at this weight – we'll help you hold it." : (gi2.dir === "lose" ? "Lose " : "Gain ")+fmtW(Math.abs(gi2.dW), d.units)+" at "+fmtPace(gi2.r, d.units)+" · about "+Math.ceil(gi2.weeks)+" weeks ("+fmt(gi2.eta)+" "+gi2.eta.getFullYear()+") · "+calTarget(pv).t+" kcal a day"+(gi2.clamped ? ". That date needs a faster pace than is safe, so we've capped it." : ""))+'</div>';
+  }
+  h += '<label class="f" for="f_exp">Experience (be honest – Beginner keeps loads safe)</label><select class="in" id="f_exp">';
   for (var x in EXP) h += opt(x, EXP[x], d.exp);
   h += '</select><label class="f">Training days</label><div class="chips wrap">';
   for (var i=0;i<7;i++) h += '<button data-act="fday" data-v="'+i+'" class="'+(d.days[i]?"on":"")+'">'+DAY_NAMES[i]+'</button>';
@@ -987,13 +1006,16 @@ function opt(v, label, cur){ return '<option value="'+esc(v)+'"'+(String(v)===St
 function val(id){ var el = document.getElementById(id); return el ? el.value : null; }
 function readForm(){
   var d = S.draft; if (!d || !document.getElementById("f_w")) return d;
-  var imp = d.units === "imperial";
+  var imp = false;
   d.name = (val("f_name")||"").trim().slice(0,30);
-  if (imp){ var ft = parseFloat(val("f_hft"))||0, inch = parseFloat(val("f_hin"))||0; d.h = (ft*12+inch)*2.54; }
-  else d.h = parseFloat(val("f_h")) || 0;
+  var ft = parseFloat(val("f_hft"))||0, inch = parseFloat(val("f_hin"))||0; d.h = (ft*12+inch)*2.54;
   var w = parseFloat(val("f_w")) || 0; d.w = imp ? w/2.20462 : w;
   d.age = parseInt(val("f_age"),10) || 0; d.sex = val("f_sex"); d.goal = val("f_goal"); d.exp = val("f_exp");
   d.mins = parseInt(val("f_mins"),10) || 60; d.equip = val("f_equip");
+  if (document.getElementById("f_gw")){ var gw = parseFloat(val("f_gw")); d.gw = gw > 0 ? (imp ? gw/2.20462 : gw) : null; }
+  if (document.getElementById("f_pmode")) d.pmode = val("f_pmode");
+  if (document.getElementById("f_rate")) d.rate = parseFloat(val("f_rate")) || 0.5;
+  if (document.getElementById("f_gdate")) d.gdate = val("f_gdate");
   for (var k in INJ){ var el = document.getElementById("f_inj_"+k); d.inj[k] = !!(el && el.checked); }
   return d;
 }
@@ -1004,6 +1026,8 @@ function validate(d){
   if (!(d.age >= 16 && d.age <= 90)) return "Age must be between 16 and 90.";
   if (!d.sex) return "Choose a sex option (used only for calorie estimates).";
   if (n < 1 || n > 6) return "Pick between 1 and 6 training days.";
+  if (d.gw !== null && d.gw !== undefined && !(d.gw >= 30 && d.gw <= 300)) return "Check your goal weight.";
+  if (d.gw > 0 && d.pmode === "date" && (!d.gdate || daysBetween(S.now, parseYmd(d.gdate)) < 14)) return "Pick a target date at least 2 weeks away.";
   return "";
 }
 function vSetup(){
@@ -1099,7 +1123,7 @@ function howCards(info, label){
   });
   return h;
 }
-function vHow(){ return howCards(dayInfo(0),"Today") + howCards(dayInfo(1),"Tomorrow"); }
+function vHow(){ return howCards(dayInfo(0),"Today"); }
 // Ticks are keyed by day + slot + set, so the matching Gym and Home exercise share the same tick
 function tickId(day, e, s){ return "d"+day+"_"+e.slot+"_"+s; }
 /* ================= Live weight, food & water tracking =================
@@ -1108,13 +1132,38 @@ function tickId(day, e, s){ return "d"+day+"_"+e.slot+"_"+s; }
    Check-in (every 7–14 days): real burn ≈ average eaten − weight change × 7,700, blended 50/50 with the current estimate and kept within ±25% of the formula. */
 var KCAL_PER_KG = 7700;
 function dk(d){ return "d"+ymd(d).replace(/-/g,""); }
-function wGoal(p){ return p.wgoal || (p.goal==="fatloss" ? "lose" : (p.goal==="muscle" ? "gain" : "keep")); }
-function wRate(p){ var g = wGoal(p); if (g === "keep") return 0; var r = p.rate || (g==="lose" ? 0.5 : 0.25); return g === "lose" ? -r : r; }
+/* ---- Goal weight system (closed loop) ----
+   Path: ΔW = goal − current trend weight. Pace mode: r = chosen rate (towards the goal). Date mode: r = ΔW ÷ weeks left.
+   Safety caps: losing at most 1 kg/week, gaining at most 0.5 kg/week. Daily calorie change = r × 7,700 ÷ 7 (≈ r × 1,100). */
+var CAP_LOSS = 1.0, CAP_GAIN = 0.5, BASE_STEPS = 7000;
+function curWeight(p){ var ts = trendSeries(p), l = ts[ts.length-1]; return (l && daysBetween(l.t, S.now) <= 45) ? l.tr : p.w; }
+function goalInfo(p){
+  if (!(p.gw > 0)) return null;
+  var cw = curWeight(p), dW = p.gw - cw, dir = Math.abs(dW) <= (p.pmode === "keep" ? 2 : 0.5) ? "keep" : (dW < 0 ? "lose" : "gain"), r = 0, raw = 0, clamped = false, weeks = 0, eta = null, slow = false;
+  if (dir !== "keep"){
+    if (p.pmode === "date" && p.gdate){ var wl = Math.max(1, daysBetween(S.now, parseYmd(p.gdate))/7); raw = dW / wl; }
+    else raw = (dir === "lose" ? -1 : 1) * (p.rate || (dir === "lose" ? 0.5 : 0.25));
+    r = raw;
+    if (r < -CAP_LOSS){ r = -CAP_LOSS; clamped = true; }
+    if (r > CAP_GAIN){ r = CAP_GAIN; clamped = true; }
+    if (Math.abs(r) < 0.1){ r = (dir === "lose" ? -0.1 : 0.1); slow = true; }
+    weeks = dW / r; eta = addDays(S.now, Math.round(weeks*7));
+  }
+  return {gw:p.gw, cw:cw, dW:dW, dir:dir, r:r, raw:raw, clamped:clamped, slow:slow, weeks:weeks, eta:eta};
+}
+function wGoal(p){ var gi = goalInfo(p); if (gi) return gi.dir; return p.wgoal || (p.goal==="fatloss" ? "lose" : (p.goal==="muscle" ? "gain" : "keep")); }
+function wRate(p){ var gi = goalInfo(p); if (gi) return gi.r; var g = wGoal(p); if (g === "keep") return 0; var r = p.rate || (g==="lose" ? 0.5 : 0.25); return g === "lose" ? -r : r; }
+function stepTarget(p){ return BASE_STEPS + (p.stepAdd || 0); }
+function macros(p, kcal){
+  var ref = (p.gw > 0 && p.gw < p.w) ? Math.max(p.gw, p.w*0.75) : p.w, lose = wRate(p) < 0;
+  var pr = Math.round(ref * (lose ? 2.0 : 1.8)), fat = Math.round(Math.max(0.6*ref, kcal*0.27/9)), carb = Math.max(50, Math.round((kcal - pr*4 - fat*9)/4));
+  return {p:pr, f:fat, c:carb};
+}
 function baseTdee(p){ return (p.tdeeA && p.tdeeA.v) || nutrition(p).tdee; }
 function kcalFloor(p){ return Math.max(nutrition(p).bmr, p.sex==="female" ? 1200 : (p.sex==="male" ? 1500 : 1350)); }
 function calTarget(p){
-  var b = baseTdee(p), raw = b + wRate(p)*KCAL_PER_KG/7, fl = kcalFloor(p), t = Math.round(Math.max(fl, raw)/10)*10;
-  return {t:t, tdee:Math.round(b/10)*10, floored:raw < fl, adapted:!!(p.tdeeA && p.tdeeA.v), pace:(t - b)*7/KCAL_PER_KG};
+  var b = baseTdee(p), raw = b + wRate(p)*KCAL_PER_KG/7 + (p.adj || 0), fl = kcalFloor(p), t = Math.round(Math.max(fl, raw)/10)*10;
+  return {t:t, tdee:Math.round(b/10)*10, floored:raw < fl, adapted:!!(p.tdeeA && p.tdeeA.v), pace:(t - b - (p.adj || 0))*7/KCAL_PER_KG, adj:p.adj || 0};
 }
 function weighs(p, days){
   var cut = days ? addDays(S.now, -days) : null;
@@ -1144,9 +1193,41 @@ function adaptInfo(p){
   var nt = Math.round(Math.max(kcalFloor(p), est + wRate(p)*KCAL_PER_KG/7)/10)*10;
   return {ok:true, avg:Math.round(avg), perWeek:sl.perDay*7, est:est, newT:nt, days:days};
 }
+/* Check-in rules, run every 7–14 days on the trend (never one day's weigh-in):
+   on track → keep · loss stalled → −125 kcal or +2,000 steps (plus real-burn update) · losing faster than 1 kg/week → +200 kcal
+   gain stalled → +200 kcal · gaining too fast → −175 kcal · run down while in a deficit → hold calories, lighter week */
+function recentFeel(p){ return (p.feel && p.feel.at && daysBetween(parseYmd(p.feel.at), S.now) <= 7) ? p.feel.v : ""; }
+function diagnose(p){
+  var gi = goalInfo(p), ws = weighs(p, 14), sl = slope(ws), ai = adaptInfo(p), rt = wRate(p), acts = [], d = {};
+  if (gi && gi.dir === "keep" && (p.pmode !== "keep")) { d = {c:"reached", t:"Goal reached 🎉", why:"Your trend weight is at your goal. Time to hold it there.", tone:"ok"};
+    acts.push({l:"Switch to maintaining", maintain:true}); }
+  if (!sl || sl.span < 7) return {c:"wait", t:"Not enough weigh-ins yet", why:"Weigh in at least 3 times across a week (you have "+ws.length+" in the last 2 weeks). The check-in reads your trend, not one day on the scale.", acts:acts.length ? acts : [], tone:"muted", gi:gi};
+  var ra = sl.perDay*7, feel = recentFeel(p);
+  if (d.c){ /* reached */ }
+  else if (feel === "poor" && rt < 0){ d = {c:"tired", t:"Under-recovered", why:"You said you're run down. Cutting more now usually backfires.", tone:"warn"}; acts.push({l:"Hold calories this week", k:0}); acts.push({l:"Eat 150 kcal more for a week", k:150}); }
+  else if (rt < 0){
+    if (ra <= -CAP_LOSS){ d = {c:"fast", t:"Losing too fast", why:"Your trend is dropping "+Math.abs(ra).toFixed(2)+" kg a week – faster than 1 kg/week risks losing muscle and energy.", tone:"warn"}; acts.push({l:"Eat 200 kcal more a day", k:200}); }
+    else if (Math.abs(ra) < 0.1 && sl.span >= 10){ d = {c:"stall", t:"Weight loss has stalled", why:"Your trend has barely moved for "+sl.span+" days. Usually the body burns a little less, steps drop, or portions creep up.", tone:"warn"};
+      acts.push({l:"Eat 125 kcal less a day", k:-125}); acts.push({l:"Add 2,000 steps a day", st:2000}); }
+    else if (Math.abs(ra - rt) <= 0.2){ d = {c:"ok", t:"On track", why:"Your trend is "+fmtPace(ra, "metric")+", right where it should be.", tone:"ok"}; acts.push({l:"Keep everything the same", k:0}); }
+    else if (ra > rt){ d = {c:"slow", t:"A bit slower than planned", why:"Trend "+fmtPace(ra, "metric")+" vs target "+fmtPace(rt, "metric")+".", tone:"warn"}; acts.push({l:"Eat 100 kcal less a day", k:-100}); acts.push({l:"Add 1,500 steps a day", st:1500}); acts.push({l:"Keep going as is", k:0}); }
+    else { d = {c:"ahead", t:"Ahead of plan", why:"Trend "+fmtPace(ra, "metric")+" vs target "+fmtPace(rt, "metric")+" – still within the safe range.", tone:"ok"}; acts.push({l:"Keep everything the same", k:0}); acts.push({l:"Eat 100 kcal more a day", k:100}); }
+  } else if (rt > 0){
+    if (ra < 0.05){ d = {c:"gstall", t:"Weight gain has stalled", why:"Your trend isn't going up. The surplus is too small or you're burning more.", tone:"warn"}; acts.push({l:"Eat 200 kcal more a day (carbs around workouts)", k:200}); }
+    else if (ra > rt + 0.25){ d = {c:"gfast", t:"Gaining too fast", why:"Trend "+fmtPace(ra, "metric")+" – faster than needed, so more of it is fat.", tone:"warn"}; acts.push({l:"Eat 175 kcal less a day", k:-175}); }
+    else if (Math.abs(ra - rt) <= 0.15){ d = {c:"ok", t:"On track", why:"Trend "+fmtPace(ra, "metric")+" – right on target.", tone:"ok"}; acts.push({l:"Keep everything the same", k:0}); }
+    else { d = {c:"gslow", t:"A bit slower than planned", why:"Trend "+fmtPace(ra, "metric")+" vs target "+fmtPace(rt, "metric")+".", tone:"warn"}; acts.push({l:"Eat 150 kcal more a day", k:150}); acts.push({l:"Keep going as is", k:0}); }
+  } else {
+    if (Math.abs(ra) <= 0.15){ d = {c:"ok", t:"Holding steady", why:"Your trend is stable.", tone:"ok"}; acts.push({l:"Keep everything the same", k:0}); }
+    else if (ra > 0){ d = {c:"up", t:"Creeping up", why:"Trend "+fmtPace(ra, "metric")+".", tone:"warn"}; acts.push({l:"Eat 100 kcal less a day", k:-100}); acts.push({l:"Add 1,500 steps a day", st:1500}); }
+    else { d = {c:"down", t:"Drifting down", why:"Trend "+fmtPace(ra, "metric")+".", tone:"warn"}; acts.push({l:"Eat 100 kcal more a day", k:100}); }
+  }
+  if (ai.ok && !d.c.match(/^(reached|tired)$/)){ var cur = calTarget(p).t; if (Math.abs(ai.newT - cur) >= 50) acts.unshift({l:"Use your real burn: "+ai.newT+" kcal a day (now "+cur+")", tdee:ai.est}); }
+  d.acts = acts; d.ra = ra; d.span = sl.span; d.gi = gi; return d;
+}
 function waterTarget(p, train){ return Math.round((p.w*35 + (train ? p.mins/60*500 : 0))/50)*50; }
 function sessionBurn(p, wid){ if (!isTrain(wid)) return 0; var met = wid === "C" ? 6.5 : 5; return Math.round(met*3.5*p.w/200*p.mins/10)*10; }
-function fmtPace(kgw, units){ var v = units==="imperial" ? kgw*2.20462 : kgw; return (v > 0 ? "+" : (v < 0 ? "−" : ""))+Math.abs(v).toFixed(2)+(units==="imperial"?" lb":" kg")+"/wk"; }
+function fmtPace(kgw, units){ var v = false ? kgw*2.20462 : kgw; return (v > 0 ? "+" : (v < 0 ? "−" : ""))+Math.abs(v).toFixed(2)+(false?" lb":" kg")+"/wk"; }
 function weightChart(p, ts){
   var cut = addDays(S.now, -60), pts = ts.filter(function(x){ return x.t >= cut; });
   if (pts.length < 2) return '<div class="note">Your trend line appears after 2 weigh-ins.</div>';
@@ -1163,18 +1244,31 @@ function weightChart(p, ts){
   return h;
 }
 function vBody(){
-  var p = S.profile, u = p.units, imp = u === "imperial", ct = calTarget(p), ts = trendSeries(p), last = ts[ts.length-1], sl = slope(weighs(p, 21));
+  var p = S.profile, u = p.units, imp = false, ct = calTarget(p), ts = trendSeries(p), last = ts[ts.length-1], sl = slope(weighs(p, 21));
   var tk = dk(S.now), food = (p.food || {})[tk] || 0, water = (p.water || {})[tk] || 0, today = dayInfo(0), wt = waterTarget(p, isTrain(today.wid)), ai = adaptInfo(p), g = wGoal(p), h = "";
-  // Goal & pace
-  h += '<div class="h2">Goal & weekly pace</div><div class="card"><div class="two"><select class="in" id="wg_goal" style="margin-right:8px"><option value="lose"'+(g==="lose"?" selected":"")+'>Lose weight</option><option value="keep"'+(g==="keep"?" selected":"")+'>Maintain</option><option value="gain"'+(g==="gain"?" selected":"")+'>Gain weight</option></select>';
-  h += '<select class="in" id="wg_rate">'; [0.25, 0.5, 0.75].forEach(function(r){ h += '<option value="'+r+'"'+(Math.abs(wRate(p)) === r || (g==="keep" && r===0.25) ? " selected" : "")+'>'+(imp ? (r*2.2).toFixed(1)+" lb" : r+" kg")+' / week</option>'; }); h += '</select></div>';
-  h += '<button class="btn" data-act="saveWGoal">Save goal</button>';
-  h += '<div class="kv" style="margin-top:10px"><span>Daily calorie target</span><b>'+ct.t+' kcal</b></div>';
-  h += '<div class="kv"><span>Your daily burn '+(ct.adapted ? "(from your logs)" : "(estimate)")+'</span><b>'+ct.tdee+' kcal</b></div>';
-  var start = last ? last.tr : p.w, end12 = start + ct.pace*12;
-  h += '<div class="kv"><span>Expected in 12 weeks</span><b>'+(Math.abs(ct.pace) < 0.01 ? "Steady at "+fmtW(start,u) : "~"+fmtW(end12,u)+" ("+fmtPace(ct.pace,u)+")")+'</b></div>';
-  if (ct.floored) h += '<div class="small" style="color:var(--warn);margin-top:6px">We never set a target below '+kcalFloor(p)+' kcal, so your pace is a little slower than chosen. That\'s safer and easier to keep up.</div>';
-  h += '<div class="small muted" style="margin-top:6px">About 7,700 kcal = 1 kg. A steady 0.25–0.5 kg a week is realistic for most people.</div></div>';
+  // Goal weight
+  var gi = goalInfo(p), mc = macros(p, ct.t);
+  h += '<div class="h2">Goal weight</div><div class="card">';
+  if (!gi){
+    h += '<div class="small">Set a goal weight and we\'ll work out your daily calories, protein and steps, then adjust them every 1–2 weeks from your results.</div><button class="btn" data-act="goalEdit">Set my goal weight</button>';
+  } else {
+    var sw = (p.wlog && p.wlog.length) ? p.wlog[0].kg : gi.cw, tot = sw - gi.gw, done = sw - gi.cw, pct = Math.abs(tot) > 0.1 ? Math.max(0, Math.min(1, done/tot)) : 1;
+    h += '<div class="row"><b>'+fmtW(gi.cw,u)+' → '+fmtW(gi.gw,u)+'</b><span class="small muted">'+(gi.dir === "keep" ? "At goal" : fmtW(Math.abs(gi.dW),u)+" to "+(gi.dir === "lose" ? "lose" : "gain"))+'</span></div>';
+    h += '<div class="bar"><i style="width:'+Math.round(pct*100)+'%"></i></div>';
+    if (gi.dir !== "keep"){
+      h += '<div class="kv"><span>Weekly pace</span><b>'+fmtPace(gi.r,u)+'</b></div>';
+      h += '<div class="kv"><span>Goal date (estimate)</span><b>'+fmt(gi.eta)+' '+gi.eta.getFullYear()+' · ~'+Math.ceil(gi.weeks)+' wk</b></div>';
+      if (gi.clamped) h += '<div class="small" style="color:var(--warn);margin-top:4px">'+(p.pmode === "date" ? "Your date needs "+fmtPace(gi.raw,u)+", faster than is safe, so we've set "+fmtPace(gi.r,u)+"." : "Gaining is capped at "+fmtPace(CAP_GAIN,u)+" so it's mostly muscle.")+'</div>';
+    } else h += '<div class="small" style="color:var(--ok);font-weight:700;margin-top:4px">You\'re at your goal – your target now holds your weight steady.</div>';
+  }
+  h += '<div class="kv" style="margin-top:6px"><span>Daily calories</span><b>'+ct.t+' kcal</b></div>';
+  h += '<div class="kv"><span>Protein · fat · carbs</span><b>'+mc.p+' g · '+mc.f+' g · '+mc.c+' g</b></div>';
+  h += '<div class="kv"><span>Daily steps</span><b>'+stepTarget(p).toLocaleString()+'</b></div>';
+  h += '<div class="kv"><span>Strength training</span><b>'+trainDays(p).length+'× a week</b></div>';
+  h += '<div class="small muted" style="margin-top:6px">Burn '+ct.tdee+' kcal '+(ct.adapted ? "(from your logs)" : "(estimate)")+(ct.adj ? ' · check-in adjustment '+(ct.adj > 0 ? "+" : "")+ct.adj+' kcal' : '')+'. '+(wRate(p) < 0 ? "High protein and your strength sessions protect muscle, so what you lose is mostly fat." : (wRate(p) > 0 ? "A small surplus plus progressive lifting keeps the gain mostly muscle." : "Keep training and protein steady to hold your shape."))+'</div>';
+  if (ct.floored) h += '<div class="small" style="color:var(--warn);margin-top:6px">We never set a target below '+kcalFloor(p)+' kcal, so your pace is a little slower than planned. That\'s safer and easier to keep up.</div>';
+  if (gi) h += '<button class="btn ghost" data-act="goalEdit">Change goal</button>';
+  h += '</div>';
   // Weight trend
   h += '<div class="h2">Weight trend</div><div class="card">';
   if (last){
@@ -1203,22 +1297,27 @@ function vBody(){
   h += '<div class="bar"><i style="width:'+Math.min(100, Math.round(water*100/wt))+'%;background:#4dabf7"></i></div>';
   h += '<div class="btnrow"><button class="btn ghost" data-act="water" data-v="-250"'+(water ? "" : " disabled")+'>−250 ml</button><button class="btn" data-act="water" data-v="250">+250 ml</button><button class="btn" data-act="water" data-v="500">+500 ml</button></div>';
   h += '<div class="small muted" style="margin-top:6px">About 35 ml per kg of body weight'+(isTrain(today.wid) ? ", plus extra for today's workout" : "")+'. Drink more on hot days or long sessions. Pale straw-coloured urine means you\'re doing well. Salty meals, extra carbs, hard training and travel can hold water and move the scale for a day or two – that isn\'t fat.</div></div>';
+  // Steps today
+  var stp = (p.steps || {})[tk] || 0, stT = stepTarget(p);
+  h += '<div class="h2">Steps today</div><div class="card"><div class="row"><b>'+stp.toLocaleString()+' / '+stT.toLocaleString()+'</b><span class="small muted">'+(stp >= stT ? "Done 👟" : (stT - stp).toLocaleString()+" to go")+'</span></div>';
+  h += '<div class="bar"><i style="width:'+Math.min(100, Math.round(stp*100/stT))+'%"></i></div>';
+  h += '<div class="two" style="margin-top:8px"><input class="in" id="trk_s" type="number" inputmode="numeric" placeholder="Steps so far (from your phone)"><button class="btn" style="margin-top:0" data-act="stepsSet">Save</button></div></div>';
   // Check-in
+  var dg = diagnose(p); S.lastDiag = dg;
+  var lastCk = p.ck && p.ck.at ? parseYmd(p.ck.at) : null, ckDone = lastCk && daysBetween(lastCk, S.now) < 7;
   h += '<div class="h2">Check-in · every 1–2 weeks</div><div class="card">';
-  if (!ai.ok){
-    h += '<div class="small">We compare what you eat with how your trend moves to work out your real daily burn. To get there:</div><ul class="small" style="margin:6px 0 0;padding-left:20px">';
-    ai.need.forEach(function(x){ h += '<li>'+esc(x)+'</li>'; }); h += '</ul>';
-  } else {
-    h += '<div class="kv"><span>Average eaten ('+ai.days+' days logged)</span><b>'+ai.avg+' kcal</b></div><div class="kv"><span>Trend pace</span><b>'+fmtPace(ai.perWeek,u)+'</b></div>';
-    h += '<div class="kv"><span>Estimated real daily burn</span><b>'+ai.est+' kcal</b></div><div class="kv"><span>Suggested daily target</span><b>'+ai.newT+' kcal</b></div>';
-    if (Math.abs(ai.newT - ct.t) >= 30) h += '<button class="btn" data-act="adapt" data-v="'+ai.est+'">Use '+ai.newT+' kcal (now '+ct.t+')</button>';
-    else h += '<div class="small" style="color:var(--ok);margin-top:6px;font-weight:700">Your target matches your results – no change needed.</div>';
-  }
-  if (p.tdeeA && p.tdeeA.at){
-    var nx = addDays(parseYmd(p.tdeeA.at), 7);
-    h += '<div class="small muted" style="margin-top:8px">Last updated '+fmt(parseYmd(p.tdeeA.at))+'. Next check-in from '+fmt(nx)+'.</div><button class="link" data-act="adaptReset">Go back to the formula estimate</button>';
-  }
-  h += '<div class="small muted" style="margin-top:6px">Changes are small and gradual on purpose, so one odd week can\'t throw your target off.</div></div>';
+  var fv = recentFeel(p);
+  h += '<div class="small" style="font-weight:700">How have you felt this week? (energy, sleep, soreness)</div><div class="chips wrap" style="margin-top:6px">';
+  [["good","Good"],["ok","OK"],["poor","Run down"]].forEach(function(x){ h += '<button data-act="feel" data-v="'+x[0]+'" class="'+(fv===x[0]?"on":"")+'">'+x[1]+'</button>'; });
+  h += '</div>';
+  h += '<div class="diag '+(dg.tone||"")+'"><b>'+esc(dg.t)+'</b><div class="small">'+esc(dg.why)+'</div>';
+  if (dg.gi && dg.gi.dir !== "keep" && dg.c !== "wait") h += '<div class="small muted">Goal date estimate: '+fmt(dg.gi.eta)+' '+dg.gi.eta.getFullYear()+'</div>';
+  h += '</div>';
+  if (ckDone) h += '<div class="small muted" style="margin-top:8px">Checked in '+fmt(lastCk)+(p.ck.l ? ' – '+esc(p.ck.l) : '')+'. Next check-in from '+fmt(addDays(lastCk, 7))+'.</div>';
+  else if (dg.acts && dg.acts.length){ h += '<div style="margin-top:6px">'; dg.acts.forEach(function(a, i){ h += '<button class="btn'+(i ? " ghost" : "")+'" data-act="ckApply" data-v="'+i+'">'+esc(a.l)+'</button>'; }); h += '</div>'; }
+  if (!ai.ok) h += '<div class="small muted" style="margin-top:8px">To work out your real daily burn: '+esc(ai.need.join("; "))+'.</div>';
+  if (p.adj || p.stepAdd || (p.tdeeA && p.tdeeA.v)) h += '<button class="link" data-act="ckReset">Undo all check-in adjustments</button>';
+  h += '<div class="small muted" style="margin-top:6px">Changes are small on purpose, so one odd week can\'t throw you off. Log food and weigh in most days for the best advice.</div></div>';
   return h;
 }
 function vTrack(){
@@ -1248,7 +1347,7 @@ function vTrackWork(){
       h += '</div>';
     }
     if (!e.warm && e.sets>1){
-      var L = (p.last||{})[e.key] || {}, imp = p.units==="imperial";
+      var L = (p.last||{})[e.key] || {}, imp = false;
       h += '<div class="logrow">';
       if (e.load) h += '<input type="number" inputmode="decimal" step="0.5" placeholder="'+(imp?"lb":"kg")+'" data-log="w" data-x="'+x+'" data-d="'+d+'" value="'+(L.w?(imp?Math.round(L.w*2.20462):Math.round(L.w*10)/10):"")+'" aria-label="Weight used">';
       h += '<input type="number" inputmode="numeric" placeholder="reps" data-log="r" data-x="'+x+'" data-d="'+d+'" value="'+(L.r||"")+'" aria-label="Reps done"><select data-log="rpe" data-x="'+x+'" data-d="'+d+'" aria-label="Effort (RPE)"><option value="">RPE</option>';
@@ -1263,7 +1362,7 @@ function vTrackWork(){
   return h;
 }
 function vProfile(){
-  var p = S.profile, n = nutrition(p), lw = lastWeighIn(p), imp = p.units === "imperial", h = "";
+  var p = S.profile, n = nutrition(p), lw = lastWeighIn(p), imp = false, h = "";
   h += '<div class="h2">Body weight</div><div class="card"><div class="kv"><span>Current</span><b>'+fmtW(p.w,p.units)+'</b></div>';
   h += '<div class="kv"><span>Last updated</span><b>'+(lw?fmt(parseYmd(lw.d)):"–")+'</b></div>';
   h += '<div class="two" style="margin-top:8px"><input class="in" id="wlog_in" type="number" inputmode="decimal" step="0.1" placeholder="Today ('+(imp?"lb":"kg")+')"><button class="btn" style="margin-top:0" data-act="logWeight">Log</button></div>';
@@ -1312,7 +1411,8 @@ function busy(){
   return false;
 }
 function softRender(){ if (busy()) { S.pendingRender = true; return; } render(); }
-document.addEventListener("focusout", function(){ setTimeout(function(){ if (S.pendingRender && !busy()) render(); }, 60); });
+function formIdle(){ return (S.screen === "setup" || S.screen === "profile") && !typingField(); }
+document.addEventListener("focusout", function(){ setTimeout(function(){ if (S.pendingRender && (!busy() || formIdle())) render(); }, 60); });
 document.addEventListener("pause", function(){ setTimeout(function(){ if (S.pendingRender && !busy()) render(); }, 60); }, true);
 var toastT;
 function toast(msg){ var t = document.getElementById("toast"); t.textContent = msg; t.className = "toast show"; clearTimeout(toastT); toastT = setTimeout(function(){ t.className = "toast"; }, 2800); }
@@ -1321,8 +1421,8 @@ function toast(msg){ var t = document.getElementById("toast"); t.textContent = m
 function saveProfileFromForm(){
   var d = readForm(), err = validate(d);
   S.formMsg = err; if (err){ render(); toast(err); return; }
-  var p = S.profile || {}, data = {name:d.name, units:d.units, h:Math.round(d.h*10)/10, w:Math.round(d.w*10)/10, age:d.age, sex:d.sex, goal:d.goal, exp:d.exp,
-    days:d.days.map(Boolean), mins:d.mins, equip:d.equip, inj:d.inj, setup:true, at:Date.now()};
+  var p = S.profile || {}, data = {name:d.name, units:"metric", h:Math.round(d.h*10)/10, w:Math.round(d.w*10)/10, age:d.age, sex:d.sex, goal:d.goal, exp:d.exp,
+    days:d.days.map(Boolean), mins:d.mins, equip:d.equip, inj:d.inj, gw:d.gw > 0 ? Math.round(d.gw*10)/10 : null, pmode:d.gw > 0 ? (d.pmode === "date" ? "date" : "pace") : null, rate:d.rate || 0.5, gdate:d.gdate || null, setup:true, at:Date.now()};
   if (!p.start) data.start = ymd(mondayOf(S.now));
   var wl = (p.wlog || []).slice();
   if (!wl.length || Math.abs(wl[wl.length-1].kg - data.w) >= 0.1){ wl.push({d:ymd(S.now), kg:data.w}); data.wlog = wl.slice(-150); }
@@ -1357,6 +1457,32 @@ document.getElementById("app").addEventListener("click", function(ev){
   }
   if (act === "install"){ if (installEvt){ installEvt.prompt(); installEvt.userChoice.then(function(){ installEvt = null; render(); }); } return; }
   if (!S.profile) { if (act==="units"||act==="fday"||act==="saveProfile") {} else return; }
+  if (act === "goalEdit"){ S.screen = "profile"; S.formMsg = ""; S.draft = draftFromProfile(S.profile); S.saveState = "saved"; S.saveMsg = ""; render(); var g = document.getElementById("f_gw"); if (g){ g.scrollIntoView({block:"center"}); } return; }
+  if (act === "feel"){ Store.saveProfile({feel:{at:ymd(S.now), v:v}, at:Date.now()}); return; }
+  if (act === "stepsSet"){
+    var sn = parseInt(val("trk_s"), 10); if (!(sn >= 0 && sn <= 100000)){ toast("Enter your steps (0–100,000)."); return; }
+    var sm = JSON.parse(JSON.stringify(S.profile.steps || {})), sk = dk(S.now), scut = dk(addDays(S.now, -70)); sm[sk] = sn; if (!sn) delete sm[sk];
+    for (var smk in sm) if (sm.hasOwnProperty(smk) && smk < scut) delete sm[smk];
+    S.profile.steps = sm; S.profile.at = Date.now(); cachePut(); render(); toast("Steps saved");
+    if (!S.offline) S.fb.update(uPath(), {steps:sm, at:S.profile.at}).catch(function(){ toast("Couldn't save – check your connection."); });
+    return;
+  }
+  if (act === "ckApply"){
+    var a = S.lastDiag && S.lastDiag.acts && S.lastDiag.acts[+v]; if (!a) return;
+    var pp = S.profile, ch = {ck:{at:ymd(S.now), c:S.lastDiag.c, l:a.l.slice(0,80)}, at:Date.now()};
+    if (a.tdee){ ch.tdeeA = {v:a.tdee, at:ymd(S.now)}; ch.adj = 0; }
+    if (a.k) ch.adj = Math.max(-600, Math.min(600, (ch.adj !== undefined ? ch.adj : (pp.adj || 0)) + a.k));
+    if (a.st) ch.stepAdd = Math.min(8000, (pp.stepAdd || 0) + a.st);
+    if (a.maintain){ ch.pmode = "keep"; ch.adj = 0; }
+    Store.saveProfile(ch).then(function(){ toast("Saved – daily target is now "+calTarget(S.profile).t+" kcal"); });
+    return;
+  }
+  if (act === "ckReset"){
+    if (!window.confirm("Undo all check-in adjustments and go back to the starting targets?")) return;
+    S.profile.adj = 0; S.profile.stepAdd = 0; delete S.profile.tdeeA; S.profile.at = Date.now(); cachePut(); render(); toast("Back to your starting targets");
+    if (!S.offline) S.fb.update(uPath(), {adj:0, stepAdd:0, tdeeA:S.fb.del(), at:S.profile.at}).catch(function(){});
+    return;
+  }
   if (act === "pane"){ S.trackPane = v; render(); var vw = document.getElementById("view"); if (vw) vw.scrollTop = 0; return; }
   if (act === "saveWGoal"){
     var wg = val("wg_goal"), rt = parseFloat(val("wg_rate"));
@@ -1425,13 +1551,13 @@ document.getElementById("app").addEventListener("click", function(ev){
     Store.clearTicks(c.key, rm);
   }
   else if (act === "logWeight"){
-    var raw = parseFloat(val(v || "wlog_in")), kg = S.profile.units==="imperial" ? raw/2.20462 : raw;
+    var raw = parseFloat(val(v || "wlog_in")), kg = false ? raw/2.20462 : raw;
     if (!(kg >= 30 && kg <= 300)){ toast("Check the weight."); return; }
     kg = Math.round(kg*10)/10;
     var wl = (S.profile.wlog || []).slice(); var today = ymd(S.now);
     if (wl.length && wl[wl.length-1].d === today) wl[wl.length-1].kg = kg; else wl.push({d:today, kg:kg});
     if (S.draft) S.draft.w = kg;
-    var fw = document.getElementById("f_w"); if (fw) fw.value = S.draft && S.draft.units === "imperial" ? Math.round(kg*2.20462*10)/10 : kg;
+    var fw = document.getElementById("f_w"); if (fw) fw.value = false ? Math.round(kg*2.20462*10)/10 : kg;
     Store.saveProfile({w:kg, wlog:wl.slice(-150), at:Date.now()}).then(function(){ toast("Weight logged"); });
   }
   else if (act === "changePw"){
@@ -1469,7 +1595,7 @@ document.getElementById("app").addEventListener("change", function(ev){
   if (!e) return;
   var row = el.parentNode, get = function(n){ var i = row.querySelector('[data-log="'+n+'"]'); return i ? i.value : ""; };
   var L = {d:ymd(S.now)}, w = parseFloat(get("w")), r = parseInt(get("r"),10), rpe = parseInt(get("rpe"),10);
-  if (e.load && w > 0) L.w = Math.round((S.profile.units==="imperial" ? w/2.20462 : w)*10)/10;
+  if (e.load && w > 0) L.w = Math.round((false ? w/2.20462 : w)*10)/10;
   if (r > 0) L.r = Math.min(r, 200);
   if (rpe >= 6 && rpe <= 10) L.rpe = rpe;
   if (!L.r && !L.w) return;
@@ -1512,7 +1638,7 @@ document.addEventListener("visibilitychange", function(){ if (!document.hidden){
 window.addEventListener("focus", checkDay);
 var qd = /[?&]date=([0-9]{4}-[0-9]{2}-[0-9]{2})/.exec(location.search);
 if (qd){ S.now = parseYmd(qd[1]); checkDay = function(){}; }
-window.WO_debug = {S:S, calTarget:calTarget, adaptInfo:adaptInfo, trendSeries:trendSeries, progressInfo:progressInfo, weekStats:weekStats, session:session, weekPlan:weekPlan, nutrition:nutrition, inst:inst, suggestion:suggestion,
+window.WO_debug = {S:S, goalInfo:goalInfo, diagnose:diagnose, macros:macros, calTarget:calTarget, adaptInfo:adaptInfo, trendSeries:trendSeries, progressInfo:progressInfo, weekStats:weekStats, session:session, weekPlan:weekPlan, nutrition:nutrition, inst:inst, suggestion:suggestion,
   setNow:function(s){ S.now = parseYmd(s); S.trackDay = null; subscribeTicks(); render(); }};
 
 /* ================= Start ================= */
