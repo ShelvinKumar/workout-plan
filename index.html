@@ -657,7 +657,7 @@ function syncHist(){
   var mon = mondayOf(S.now), wk = weekKey(mon), st = weekStats(p, mon, S.ticks[wk] || {}), h = (p.hist || {})[wk] || {};
   if (h.p !== st.p || h.d !== st.d || h.s !== st.s){
     if (h.d !== undefined && st.d > h.d) toast("Session complete! +10 points");
-    var nv = {p:st.p, d:st.d, s:st.s, b:h.b || 0};
+    var nv = {p:st.p, d:st.d, s:st.s, b:h.b || 0}; if (h.x) nv.x = h.x; if (h.xn) nv.xn = h.xn;
     p.hist = p.hist || {}; p.hist[wk] = nv; cachePut();
     if (!S.offline && S.fb){ var u = {}; u["hist."+wk] = nv; S.fb.update(uPath(), u).catch(function(){}); }
   }
@@ -668,8 +668,8 @@ function progressInfo(p){
   var r = {streak:0, best:0, frz:0, earned:0, used:0, sinceAward:0, pts:0, full:0, sets:0, pbs:0, sessions:0, weekPts:0};
   for (var i=0, m=start; i<520 && m <= curMon; i++, m = addDays(start, 7*i)){
     var k = weekKey(m), cur = +m === +curMon, h = hist[k] || {p:weekPlan(p, m).days.filter(isTrain).length, d:0, s:0, b:0};
-    var full = h.p > 0 && h.d >= h.p, wp = 10*(h.d||0) + (h.s||0) + 15*(h.b||0), state;
-    r.sets += h.s||0; r.pbs += h.b||0; r.sessions += h.d||0;
+    var full = h.p > 0 && h.d >= h.p, wp = 10*(h.d||0) + (h.s||0) + 15*(h.b||0) + (h.x||0), state;
+    r.sets += h.s||0; r.pbs += h.b||0; r.sessions += h.d||0; r.extraN = (r.extraN||0) + (h.xn||0);
     if (full){
       r.streak++; r.full++; r.sinceAward++; wp += 25 + 5*Math.min(r.streak, 10); state = "full";
       if (r.sinceAward >= 4){ r.sinceAward = 0; r.earned++; if (r.frz < 3) r.frz++; }
@@ -699,7 +699,8 @@ var BADGES = [
   ["s1000","🚀","1,000 sets","Tick off 1,000 sets",function(r){ return r.sets >= 1000; }],
   ["pb1","⭐","Personal best","Beat your best weight or reps",function(r){ return r.pbs >= 1; }],
   ["pb10","🌟","10 personal bests","Beat your best 10 times",function(r){ return r.pbs >= 10; }],
-  ["wi4","⚖️","Weigh-in regular","Log your weight 4 times",function(r, p){ return (p.wlog || []).length >= 4; }]
+  ["wi4","⚖️","Weigh-in regular","Log your weight 4 times",function(r, p){ return (p.wlog || []).length >= 4; }],
+  ["rest5","🌿","Active rest","Log 5 rest-day activities",function(r){ return (r.extraN||0) >= 5; }]
 ];
 
 /* ================= Team (goal + chat), shared by people the admin adds ================= */
@@ -1034,6 +1035,37 @@ function vSetup(){
   return '<div class="card small">Answer a few questions so your plan fits your body, goal, schedule and equipment. Your details are private to your account.</div>' + formHTML(S.draft, true);
 }
 
+/* Optional rest-day activities: easy movement earns bonus points (10 + 1 per 10 min, up to 20 points a day). Doesn't change streaks. */
+var EXTRA = [["walk","🚶","Walking"],["swim","🏊","Swimming"],["bike","🚴","Easy bike ride"],["yoga","🧘","Yoga / stretching"],["hike","🥾","Hike"],["sport","⚽","Sport or dancing"]];
+var EXTRA_CAP = 20;
+function extraPts(m){ return 10 + Math.min(5, Math.floor((m||0)/10)); }
+function extraToday(p){ return ((p.extra || {})[dk(S.now)]) || []; }
+function extraDayPts(list){ var t = 0; list.forEach(function(x){ t += extraPts(x.m); }); return Math.min(EXTRA_CAP, t); }
+function restCard(p){
+  var list = extraToday(p), got = extraDayPts(list), sel = S.xAct || "walk", mins = S.xMin || 30, h = '<div class="h2">Rest day bonus · optional</div><div class="card">';
+  h += '<div class="small">Feel like moving? Do something easy and earn points. Keep it light – you should be able to chat.</div><div class="chips wrap" style="margin-top:8px">';
+  EXTRA.forEach(function(x){ h += '<button data-act="xAct" data-v="'+x[0]+'" class="'+(sel===x[0]?"on":"")+'">'+x[1]+' '+esc(x[2])+'</button>'; });
+  h += '</div><div class="two" style="margin-top:8px"><select class="in" id="x_min" style="margin-right:8px">';
+  [10,20,30,45,60,90].forEach(function(m){ h += opt(m, m+" min", mins); });
+  h += '</select><button class="btn" style="margin-top:0" data-act="xLog"'+(got >= EXTRA_CAP ? " disabled" : "")+'>'+(got >= EXTRA_CAP ? "Max points today" : "Log it")+'</button></div>';
+  if (list.length){
+    list.forEach(function(x, i){ var e = EXTRA.filter(function(y){ return y[0] === x.a; })[0] || ["","✅","Activity"]; h += '<div class="mate"><span>'+e[1]+' '+esc(e[2])+' · '+x.m+' min</span><button class="link" style="margin:0" data-act="xDel" data-v="'+i+'">Remove</button></div>'; });
+    h += '<div class="small" style="color:var(--ok);font-weight:700;margin-top:4px">+'+got+' points today'+(got >= EXTRA_CAP ? " (daily max)" : "")+'</div>';
+  } else h += '<div class="small muted" style="margin-top:6px">10 points plus 1 for every 10 minutes, up to '+EXTRA_CAP+' a day.</div>';
+  return h + '</div>';
+}
+function saveExtra(list){
+  var p = S.profile, key = dk(S.now), mp = JSON.parse(JSON.stringify(p.extra || {})), cut = dk(addDays(S.now, -70)), wk = weekKey(mondayOf(S.now));
+  if (list.length) mp[key] = list; else delete mp[key];
+  for (var k in mp) if (mp.hasOwnProperty(k) && k < cut) delete mp[k];
+  // this week's bonus points and count, kept in the weekly history so points last after old days are cleared
+  var x = 0, xn = 0; for (var i=0;i<7;i++){ var dl = mp[dk(addDays(mondayOf(S.now), i))]; if (dl && dl.length){ x += extraDayPts(dl); xn += dl.length; } }
+  var hh = JSON.parse(JSON.stringify((p.hist || {})[wk] || {p:0,d:0,s:0,b:0})); hh.x = x; hh.xn = xn;
+  p.extra = mp; p.hist = p.hist || {}; p.hist[wk] = hh; p.at = Date.now(); cachePut(); render();
+  var u = {extra:mp, at:p.at}; u["hist."+wk] = hh;
+  if (!S.offline) S.fb.update(uPath(), u).catch(function(){ toast("Couldn't save – check your connection."); });
+  publishShared();
+}
 function vToday(){
   var p = S.profile, t = dayInfo(0), w = WK[t.wid] || WK.rest, list = session(p, t.wid, S.mode, t.phase), h = "";
   h += '<div class="h2">'+DAY_FULL[t.day]+' '+fmt(t.date)+'</div>';
@@ -1041,8 +1073,10 @@ function vToday(){
   if (list.length){
     h += '<div style="margin-top:10px">'+rowsFor(list)+'</div>';
     h += '<div class="btnrow"><button class="btn ghost" data-act="tab" data-v="how">How-to</button><button class="btn" data-act="tab" data-v="track">Start tracking</button></div>';
-  } else h += '<p class="small">Rest day. Sleep well, drink water, and take an easy walk if you feel like it.</p>';
-  return h + '</div>';
+  } else h += '<p class="small">'+(t.wid === "rest" ? "Rest day. Sleep well, drink water and recover." : "Easy day.")+'</p>';
+  h += '</div>';
+  if (!isTrain(t.wid)) h += restCard(p);
+  return h;
 }
 function vProgress(){
   var p = S.profile, r = progressInfo(p), lw = lastWeighIn(p), h = "";
@@ -1058,7 +1092,7 @@ function vProgress(){
   var span = r.next ? (r.next[0] - r.levelFrom) : 1, into = r.next ? Math.min(1, (r.pts - r.levelFrom)/span) : 1;
   h += '<div class="h2">Points</div><div class="card"><div class="row"><div><div class="num" style="font-size:26px;font-weight:800">'+r.pts+'</div><div class="small muted">'+esc(r.level)+' level · +'+r.weekPts+' this week</div></div><span class="pill" style="background:#f08c00">'+esc(r.level)+'</span></div>';
   h += '<div class="bar"><i style="width:'+Math.round(into*100)+'%"></i></div><div class="small muted">'+(r.next ? (r.next[0]-r.pts)+' points to '+esc(r.next[1]) : "Top level reached")+'</div>';
-  h += '<div class="small muted" style="margin-top:6px">10 per session · 1 per set · 15 per personal best · 25 + streak bonus per full week</div></div>';
+  h += '<div class="small muted" style="margin-top:6px">10 per session · 1 per set · 15 per personal best · 25 + streak bonus per full week · up to 20 per rest-day activity</div></div>';
   // Team goal
   if (S.team){
     var mates = teamMates(), wk = weekKey(mondayOf(S.now)), wkDone = 0, wkPlan = 0, per = rewardPeriod(S.now), prevK = rewardPeriod(addDays(per.start, -1)).k, pd = 0, pp = 0, qd = 0, qp = 0;
@@ -1333,7 +1367,7 @@ function vTrackWork(){
   list.forEach(function(e){ for (var s=0;s<e.sets;s++){ total++; if (T[tickId(d,e,s)]) done++; } });
   var pct = total ? Math.round(done*100/total) : 0;
   h += '<div class="card"><div class="row"><b>'+esc((WK[wid]||WK.rest).name)+'</b><span class="small muted">'+done+' / '+total+' sets</span></div><div class="bar"><i style="width:'+pct+'%"></i></div><div class="small muted">'+(total && done===total ? "Session done – nice work." : pct+"% done")+'</div></div>';
-  if (!list.length) return h + '<div class="card small">Rest day – nothing to tick off.</div>';
+  if (!list.length) return h + '<div class="card small">Rest day – nothing to tick off.</div>' + (d === c.today ? restCard(p) : '');
   h += '<div class="card">';
   list.forEach(function(e, x){
     var all = true; for (var y=0;y<e.sets;y++) if (!T[tickId(d,e,y)]) all = false;
@@ -1359,6 +1393,7 @@ function vTrackWork(){
   h += '</div>';
   if (list.some(function(e){ return !e.warm && e.sets > 1; })) h += '<div class="note">Log your last set: weight, reps and effort (RPE 10 = nothing left). Next sessions adjust from it.</div>';
   h += '<button class="btn ghost" data-act="untick" data-d="'+d+'"'+(done?"":" disabled")+'>Untick all</button>';
+  if (!isTrain(wid) && d === c.today) h += restCard(p);
   return h;
 }
 function vProfile(){
@@ -1457,6 +1492,13 @@ document.getElementById("app").addEventListener("click", function(ev){
   }
   if (act === "install"){ if (installEvt){ installEvt.prompt(); installEvt.userChoice.then(function(){ installEvt = null; render(); }); } return; }
   if (!S.profile) { if (act==="units"||act==="fday"||act==="saveProfile") {} else return; }
+  if (act === "xAct"){ S.xAct = v; S.xMin = parseInt(val("x_min"),10) || S.xMin; render(); return; }
+  if (act === "xLog"){
+    var xl = extraToday(S.profile).slice(), before = extraDayPts(xl), xm = parseInt(val("x_min"),10) || 30; S.xMin = xm;
+    if (before >= EXTRA_CAP){ toast("You've hit today's bonus max – nice work!"); return; }
+    xl.push({a:S.xAct || "walk", m:xm}); saveExtra(xl); toast("+"+(extraDayPts(xl) - before)+" points – enjoy your rest day"); return;
+  }
+  if (act === "xDel"){ var xd = extraToday(S.profile).slice(); xd.splice(+v, 1); saveExtra(xd); toast("Removed"); return; }
   if (act === "goalEdit"){ S.screen = "profile"; S.formMsg = ""; S.draft = draftFromProfile(S.profile); S.saveState = "saved"; S.saveMsg = ""; render(); var g = document.getElementById("f_gw"); if (g){ g.scrollIntoView({block:"center"}); } return; }
   if (act === "feel"){ Store.saveProfile({feel:{at:ymd(S.now), v:v}, at:Date.now()}); return; }
   if (act === "stepsSet"){
