@@ -1258,16 +1258,16 @@ function cycSave(date, patch){
   if (Object.keys(cur).length) logs[k] = cur; else delete logs[k];
   // cycle logs are kept permanently – every past cycle improves future predictions
   S.cyc = S.cyc || {}; S.cyc.logs = logs; S.cyc.at = Date.now(); lsSet("wo:cyc:"+S.user.uid, JSON.stringify(S.cyc)); syncHist(); render();
-  if (!S.offline) S.fb.set(uPath("/cycle/main"), {mode:cycMode(), logs:logs, share:S.cyc.share !== false, at:S.cyc.at}, false).catch(function(){ toast("Couldn't save – check your connection."); });
+  if (!S.offline) S.fb.set(uPath("/cycle/main"), {mode:cycMode(), logs:logs, share:S.cyc.share === "off" ? "off" : true, at:S.cyc.at}, false).catch(function(){ toast("Couldn't save – check your connection."); });
   publishShared();
 }
 function cycSaveMode(m){
   S.cyc = S.cyc || {logs:{}}; S.cyc.mode = m; S.cyc.at = Date.now(); lsSet("wo:cyc:"+S.user.uid, JSON.stringify(S.cyc)); render();
-  if (!S.offline) S.fb.set(uPath("/cycle/main"), {mode:m, logs:cycLogs(), share:S.cyc.share !== false, at:S.cyc.at}, false).catch(function(){ toast("Couldn't save – check your connection."); });
+  if (!S.offline) S.fb.set(uPath("/cycle/main"), {mode:m, logs:cycLogs(), share:S.cyc.share === "off" ? "off" : true, at:S.cyc.at}, false).catch(function(){ toast("Couldn't save – check your connection."); });
 }
 // Current period dates to share (only when the user turned sharing on): start = Day 1, end = last flow day or the expected end
 function cycShareDates(){
-  if (!isFemale() || !S.cyc || S.cyc.share === false) return null; // shared by default; she can switch it off
+  if (!isFemale() || !S.cyc || S.cyc.share === "off") return null; // shared by default; only an explicit switch-off ("off") hides it – old saved false values are treated as the default
   var logs = cycLogs(), r = cycInfo(logs); if (!r.start || r.stale) return null;
   var nxt = (r.mode === "natural" && r.next) ? ymd(r.next) : null;
   var lastFlow = r.start; for (var i=0;i<12;i++){ var q = logs[ymd(addDays(r.start, i))]; if (q && (fullFlow(q.f) || q.f === "spot")) lastFlow = addDays(r.start, i); }
@@ -1279,7 +1279,7 @@ function cycSubscribe(){
   if (S.cycUnsub || !S.user) return;
   var c = lsJson("wo:cyc:"+S.user.uid); if (c) S.cyc = c;
   if (S.offline || !S.fb) return;
-  S.cycUnsub = S.fb.sub(uPath("/cycle/main"), function(d){ S.cyc = d || {mode:"natural", logs:{}}; lsSet("wo:cyc:"+S.user.uid, JSON.stringify(S.cyc)); syncHist(); softRender(); }, function(){});
+  S.cycUnsub = S.fb.sub(uPath("/cycle/main"), function(d){ S.cyc = d || {mode:"natural", logs:{}}; lsSet("wo:cyc:"+S.user.uid, JSON.stringify(S.cyc)); syncHist(); softRender(); publishShared(); }, function(){});
   unsubs.push(function(){ if (S.cycUnsub){ S.cycUnsub(); S.cycUnsub = null; } });
 }
 function isYmd(x){ return typeof x === "string" && /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(x); }
@@ -1426,7 +1426,7 @@ function vCycle(){
   var logs = cycLogs(), r = cycInfo(logs), d = S.cycDate || S.now, dk2 = ymd(d), q = logs[dk2] || {}, mode = r.mode, h = '';
   h += '<button class="backbtn" data-act="cycBack">‹ Back to workouts</button>';
   h += cycHero(r);
-  if (!(S.cyc && S.cyc.share === false)) h += '<div class="note" style="text-align:left">🔗 Your period start and end dates are shared with your team (they see "period week" on their Progress tab). Nothing else is shared. You can turn this off in Settings &amp; privacy below.</div>';
+  if (!(S.cyc && S.cyc.share === "off")) h += '<div class="note" style="text-align:left">🔗 Your period start and end dates are shared with your team (they see "period week" on their Progress tab). Nothing else is shared. You can turn this off in Settings &amp; privacy below.</div>';
   if (!r.start && !S.cycPastOpen) h += '<div class="small muted" style="margin:-4px 2px 10px">Tip: add 3–6 past periods with “Add a past period” for personal predictions straight away.</div>';
   if (r.start && !r.stale && r.mode === "natural"){
     if (r.imminent) h += '<div class="diag warn"><b>Period likely within 24–48 hours</b><div class="small">Your temperature has dropped back to your coverline – progesterone is falling.</div></div>';
@@ -1487,7 +1487,7 @@ function vCycle(){
   h += '<div class="h2">Settings & privacy</div><div class="card"><label class="f" for="cyc_mode">Your situation</label><select class="in" id="cyc_mode">';
   CYC_MODES.forEach(function(m){ h += opt(m[0], m[1], mode); });
   h += '</select><div class="small muted" style="margin-top:6px">Hormonal contraception, pregnancy, breastfeeding, PCOS, thyroid conditions and perimenopause change natural ovulation, so predictions switch off and the page becomes a symptom log.</div>';
-  var shOn = !(S.cyc && S.cyc.share === false);
+  var shOn = !(S.cyc && S.cyc.share === "off");
   h += '<div class="toggle" style="margin-top:10px"><span class="small"><b>Let my team see my period dates</b><br>Shows "period week" with start and end dates on their Progress tab. Nothing else is shared.</span><button class="btn '+(shOn?"":"ghost")+'" style="width:auto;margin:0 0 0 8px;padding:8px 14px" data-act="cycShare">'+(shOn?"On":"Off")+'</button></div>';
   h += '<div class="small" style="margin-top:8px">🔒 Your logs – flow, temperature, symptoms, mood – are private to you and stored separately from your profile.'+(shOn ? ' Only your period start and end dates are shared with your team.' : ' Nothing is shared with your team.')+'</div>';
   if (Object.keys(logs).length) h += '<button class="link" data-act="cycClear">Delete all my cycle data</button>';
@@ -2037,7 +2037,7 @@ document.getElementById("app").addEventListener("click", function(ev){
   if (act === "install"){ if (installEvt){ installEvt.prompt(); installEvt.userChoice.then(function(){ installEvt = null; render(); }); } return; }
   if (!S.profile) { if (act==="units"||act==="fday"||act==="saveProfile") {} else return; }
   if (act === "cycle"){ if (!showCyc()) return; if (S.screen === "profile") flushSave(); if (S.screen === "cycle"){ S.screen = "app"; render(); return; } S.screen = "cycle"; S.cycDate = null; if (isFemale()) cycSubscribe(); render(); return; }
-  if (act === "cycShare"){ S.cyc = S.cyc || {mode:"natural", logs:{}}; S.cyc.share = S.cyc.share === false; S.lastShared = null; cycSave(S.now, {}); toast(S.cyc.share ? "Your team can now see your period dates" : "Period dates are private again"); return; }
+  if (act === "cycShare"){ S.cyc = S.cyc || {mode:"natural", logs:{}}; S.cyc.share = S.cyc.share === "off" ? true : "off"; S.lastShared = null; cycSave(S.now, {}); toast(S.cyc.share !== "off" ? "Your team can now see your period dates" : "Period dates are private again"); return; }
   if (act === "cycMonth"){ var cm = S.cycMonth || new Date(S.now.getFullYear(), S.now.getMonth(), 1); S.cycMonth = new Date(cm.getFullYear(), cm.getMonth() + (+v), 1); render(); return; }
   if (act === "cycStart"){ var sn0 = cycSnap(); cycSave(S.now, {f:"med"}); S.cycDate = null; undoToast("Period logged – day 1", function(){ cycRestore(sn0); }); return; }
   if (act === "cycEnd"){ var sn1 = cycSnap(), lq = cycLogs()[ymd(S.now)]; if (lq && fullFlow(lq.f)) cycSave(S.now, {f:"spot"}); undoToast("Got it – period ended", function(){ cycRestore(sn1); }); return; }
