@@ -51,8 +51,8 @@ input,select{font:inherit}
 .seg{display:flex;margin-top:10px;background:rgba(255,255,255,.14);border-radius:12px;padding:3px}
 .seg button{flex:1;border:0;background:transparent;color:#fff;padding:7px 0;border-radius:9px;font-size:14px;font-weight:600}
 .seg button.on{background:#fff;color:#1f3a5f}
-.mplink{display:flex;align-items:center;justify-content:space-between;margin-top:8px;padding:8px 12px;border-radius:12px;background:rgba(255,255,255,.14);color:#fff;text-decoration:none;font-size:14px;font-weight:700}
-.mplink .mpsub{font-weight:600;opacity:.8;font-size:13px}
+.mplink{display:inline-flex;align-items:center;gap:4px;margin-top:8px;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.14);color:#fff;text-decoration:none;font-size:12px;font-weight:700;width:auto}
+.mplink .mpsub{display:none}
 .app.bare .mplink,.app.noseg .mplink{display:none}
 .mprow{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line)}
 .mprow > div{min-width:0;margin-right:8px}
@@ -272,7 +272,7 @@ label.f{display:block;font-size:13px;font-weight:600;color:var(--muted);margin:1
       <button class="iconbtn" id="meBtn" data-act="me" aria-label="My profile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg></button></div>
     </div>
     <div class="seg" id="modeSeg"><button data-mode="gym">Gym</button><button data-mode="home">Home</button></div>
-    <a class="mplink" id="mpLink" href="https://shelvinkumar.github.io/meal-plan/"><span>🍽️ Meal Plan</span><span class="mpsub">Weekly dinner plan ›</span></a>
+    <a class="mplink" id="mpLink" href="https://shelvinkumar.github.io/meal-plan/"><span>🍽️ Meal Plan ›</span><span class="mpsub">Weekly dinner plan</span></a>
     <div class="status" id="status"></div>
   </header>
   <main id="view"><div class="note">Loading…</div></main>
