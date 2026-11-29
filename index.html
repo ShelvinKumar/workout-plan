@@ -261,6 +261,8 @@ label.f{display:block;font-size:13px;font-weight:600;color:var(--muted);margin:1
 .tabs button.on{color:var(--accent)}
 .toast{position:absolute;left:50%;bottom:86px;-webkit-transform:translateX(-50%);transform:translateX(-50%);background:#222;color:#fff;padding:9px 14px;border-radius:10px;font-size:14px;opacity:0;pointer-events:none;-webkit-transition:opacity .25s;transition:opacity .25s;z-index:30;max-width:90%;text-align:center}
 .toast.show{opacity:.95}
+.toast{z-index:30}
+.app.fabon .toast{bottom:calc(156px + env(safe-area-inset-bottom,0px))}
 .toast.undo{pointer-events:auto;display:flex;align-items:center;gap:12px;white-space:nowrap}
 .undobtn{border:0;background:none;color:#8ab4ff;font:inherit;font-weight:800;padding:6px 4px;cursor:pointer}
 .cycdel{border:0;background:none;color:#c92a2a;font:inherit;font-size:13px;font-weight:700;padding:4px 0 4px 10px;cursor:pointer}
@@ -862,7 +864,10 @@ function publishShared(){
   var p = S.profile; if (!S.team || !p || !p.setup || S.offline || !S.fb) return;
   var r = progressInfo(p), wk = weekKey(mondayOf(S.now)), per = rewardPeriod(S.now), prev = rewardPeriod(addDays(per.start, -1));
   var doc = {name:(p.name || "Teammate").slice(0,30), em:myEmail(), wk:wk, d:r.weekNow.d||0, p:r.weekNow.p||0, streak:r.streak, rp:periodStats(p, per), rq:periodStats(p, prev), at:Date.now()};
-  var pd = cycShareDates(); if (pd) doc.per = pd;
+  var pd = cycShareDates();
+  // Full Periods page mirror for the team (Shelvin) – only when she hasn't switched sharing off
+  if (isFemale() && S.cyc && S.cyc.share !== "off"){ pd = pd || {}; pd.l = cycLogs(); pd.m = cycMode(); }
+  if (pd) doc.per = pd;
   var sig = JSON.stringify([doc.name, doc.wk, doc.d, doc.p, doc.streak, doc.rp, doc.rq, doc.per || null]);
   if (sig === S.lastShared) return; S.lastShared = sig;
   S.fb.set("shared/"+S.user.uid, doc, false).catch(function(){ S.lastShared = null; });
@@ -992,7 +997,7 @@ function header(){
   app.className = "app" + (inApp ? "" : " bare") + (inApp && !segTab ? " noseg" : "") + (fabTab ? " fabon" : "") + (chatOn ? " chaton" : "") + (app.classList.contains("kb") ? " kb" : "");
   var sub = "";
   var ttl = "Workout Plan";
-  if (inApp){ var c = cur(); sub = DAY_FULL[c.today]+" "+fmt(S.now)+" · Week "+(c.idx+1)+" of "+CYCLE; if (S.profile && S.profile.name) ttl = "Hi "+String(S.profile.name).split(" ")[0]; if (S.screen === "profile") ttl = "Your profile"; if (S.screen === "cycle") ttl = "Periods"; }
+  if (inApp){ var c = cur(); sub = DAY_FULL[c.today]+" "+fmt(S.now)+" · Week "+(c.idx+1)+" of "+CYCLE; if (S.profile && S.profile.name) ttl = "Hi "+String(S.profile.name).split(" ")[0]; if (S.screen === "profile") ttl = "Your profile"; if (S.screen === "cycle"){ var mm = !isFemale() && cycMirrorMate(); ttl = mm ? String(mm.name || "Her").split(" ")[0]+"\u2019s periods" : "Periods"; } }
   else if (S.screen === "login") sub = "Sign in to see your plan";
   else if (S.screen === "setup") sub = "Set up your profile";
   document.getElementById("sub").textContent = sub; document.getElementById("title").textContent = ttl;
@@ -1095,7 +1100,7 @@ function autoSave(){
 document.getElementById("view").addEventListener("input", function(ev){ if (S.screen === "profile" && ev.target.id && /^f_/.test(ev.target.id) && ev.target.tagName === "INPUT" && ev.target.type !== "checkbox") queueSave(1500); });
 document.getElementById("view").addEventListener("change", function(ev){
   var id = ev.target.id || "";
-  if (S.screen === "cycle"){ if (id === "cyc_mode") cycSaveMode(ev.target.value); else if (id === "cyc_pick" && ev.target.value && parseYmd(ev.target.value) <= S.now){ S.cycDate = parseYmd(ev.target.value); render(); } return; }
+  if (S.screen === "cycle"){ if (id === "cyc_mode"){ if (isFemale()) cycSaveMode(ev.target.value); } else if (id === "cyc_pick" && ev.target.value && parseYmd(ev.target.value) <= S.now){ S.cycDate = parseYmd(ev.target.value); render(); } return; }
   if ((S.screen === "profile" || S.screen === "setup") && /^f_(gw|pmode|rate|gdate|w)$/.test(id)){
     // dropdowns redraw straight away (to show the date or pace field); typed fields redraw once you leave the form, so a tap into the next box isn't lost
     if (ev.target.tagName === "SELECT"){ readForm(); S.skipRead = true; render(); } else { readForm(); S.pendingRender = true; setTimeout(function(){ if (S.pendingRender && (!busy() || formIdle())) render(); }, 80); }
@@ -1489,12 +1494,26 @@ function vCyclePartner(){
   h += '<div class="small muted" style="margin:6px 2px">Only dates are shared. Flow, temperature, symptoms and mood are private to her.</div>';
   return h;
 }
+// Read-only copy of a teammate's Periods page – exactly what she sees, nothing can be changed
+function cycMirrorMate(){ var ms = (S.team ? teamMates() : []).filter(function(m){ return m.em !== myEmail() && m.per && m.per.l && typeof m.per.l === "object"; }); return ms[0] || null; }
+function vCycleMirror(){
+  var m = cycMirrorMate(); if (!m) return vCyclePartner();
+  var save = S.cyc, h; S.cyc = {logs:m.per.l, mode:typeof m.per.m === "string" ? m.per.m : "natural", share:true}; S.cycRO = m.name || "Teammate";
+  try { h = vCycle(); } finally { S.cyc = save; }
+  var cut = h.indexOf('<div class="h2">Settings &amp; privacy</div>'); if (cut < 0) cut = h.indexOf('<div class="h2">Settings & privacy</div>');
+  if (cut > 0) h = h.slice(0, cut);
+  // every control that would change her data is shown but disabled
+  h = h.replace(/<button([^>]*data-act="(cycStart|cycEnd|cycPast|cycPastSave|cycSet|cycTemp|cycWork|cycClearDay|cycDelPeriod|cycFirst|cycShare|cycClear)")/g, '<button disabled$1').replace(/<(input|select)([^>]*id="cyc_(t|mode|ps|pe|first)")/g, '<$1 disabled$2');
+  var tips = vCyclePartner(); var ti = tips.indexOf('<div class="h2">How to support her</div>');
+  return '<div class="note" style="text-align:left">👀 You\'re seeing '+esc(m.name || "her")+'\'s Periods page exactly as she sees it. Only she can change it.</div>' + h + (ti >= 0 ? tips.slice(ti) : '') + '<button class="btn ghost" data-act="cycBack">‹ Back to workouts</button>';
+}
 function vCycle(){
+  var RO = !!S.cycRO; S.cycRO = false;
   var logs = cycLogs(), r = cycInfo(logs), d = S.cycDate || S.now, dk2 = ymd(d), q = logs[dk2] || {}, mode = r.mode, h = '';
   h += '<button class="backbtn" data-act="cycBack">‹ Back to workouts</button>';
   h += cycHero(r);
-  if (!(S.cyc && S.cyc.share === "off")) h += '<div class="note" style="text-align:left">🔗 Your period start and end dates are shared with your team (they see "period week" on their Progress tab). Nothing else is shared. You can turn this off in Settings &amp; privacy below.</div>';
-  if (!r.start && !S.cycPastOpen) h += '<div class="small muted" style="margin:-4px 2px 10px">Tip: add 3–6 past periods with “Add a past period” for personal predictions straight away.</div>';
+  if (!RO && !(S.cyc && S.cyc.share === "off")) h += '<div class="note" style="text-align:left">🔗 Your team (Shelvin) can see this Periods page – dates, flow, symptoms, mood and temperature – but can\'t change anything. You can turn this off in Settings &amp; privacy below.</div>';
+  if (!RO && !r.start && !S.cycPastOpen) h += '<div class="small muted" style="margin:-4px 2px 10px">Tip: add 3–6 past periods with “Add a past period” for personal predictions straight away.</div>';
   if (r.start && !r.stale && r.mode === "natural"){
     if (r.imminent) h += '<div class="diag warn"><b>Period likely within 24–48 hours</b><div class="small">Your temperature has dropped back to your coverline – progesterone is falling.</div></div>';
     else if (r.late > 0) h += '<div class="diag warn"><b>'+r.late+' day'+(r.late===1?"":"s")+' later than expected</b><div class="small">Stress, travel, illness or poor sleep can delay ovulation. A delay of up to about a week is common; if pregnancy is possible, a home test can help.</div></div>';
@@ -1555,8 +1574,8 @@ function vCycle(){
   CYC_MODES.forEach(function(m){ h += opt(m[0], m[1], mode); });
   h += '</select><div class="small muted" style="margin-top:6px">Hormonal contraception, pregnancy, breastfeeding, PCOS, thyroid conditions and perimenopause change natural ovulation, so predictions switch off and the page becomes a symptom log.</div>';
   var shOn = !(S.cyc && S.cyc.share === "off");
-  h += '<div class="toggle" style="margin-top:10px"><span class="small"><b>Let my team see my period dates</b><br>Shows "period week" with start and end dates on their Progress tab. Nothing else is shared.</span><button class="btn '+(shOn?"":"ghost")+'" style="width:auto;margin:0 0 0 8px;padding:8px 14px" data-act="cycShare">'+(shOn?"On":"Off")+'</button></div>';
-  h += '<div class="small" style="margin-top:8px">🔒 Your logs – flow, temperature, symptoms, mood – are private to you and stored separately from your profile.'+(shOn ? ' Only your period start and end dates are shared with your team.' : ' Nothing is shared with your team.')+'</div>';
+  h += '<div class="toggle" style="margin-top:10px"><span class="small"><b>Let my team see my Periods page</b><br>They see this page read-only, plus "period week" dates on their Progress tab.</span><button class="btn '+(shOn?"":"ghost")+'" style="width:auto;margin:0 0 0 8px;padding:8px 14px" data-act="cycShare">'+(shOn?"On":"Off")+'</button></div>';
+  h += '<div class="small" style="margin-top:8px">🔒 Your logs are stored separately from your profile.'+(shOn ? ' Your team can view this page, read-only – only you can change it.' : ' Nothing is shared with your team.')+'</div>';
   if (Object.keys(logs).length) h += '<button class="link" data-act="cycClear">Delete all my cycle data</button>';
   h += '<div class="small muted" style="margin-top:6px">This is a guide, not medical advice. Predictions can\'t be 100% accurate – don\'t rely on them for contraception.</div></div>';
   h += '<button class="btn ghost" data-act="cycBack">‹ Back to workouts</button>';
@@ -2061,7 +2080,7 @@ function render(){
   else if (S.screen === "login") h = vLogin();
   else if (S.screen === "setup") h = vSetup();
   else if (S.screen === "profile") h = vProfile();
-  else if (S.screen === "cycle") h = isFemale() ? vCycle() : (showCyc() ? vCyclePartner() : vToday());
+  else if (S.screen === "cycle") h = isFemale() ? vCycle() : (showCyc() ? vCycleMirror() : vToday());
   else h = (S.tab==="chat" && S.team) ? vChat() : S.tab==="progress" ? vProgress() : S.tab==="week" ? vWeek() : S.tab==="how" ? vHow() : S.tab==="track" ? vTrack() : S.tab==="log" ? vLog() : vToday();
   // keep typed-but-unsaved inputs when a live update re-renders the same screen
   var keep = {}; if (lastScreen === key){ var ins = v.querySelectorAll("input[id],select[id]"); for (var i=0;i<ins.length;i++){ var el=ins[i]; keep[el.id] = el.type==="checkbox" ? el.checked : el.value; } }
@@ -2129,6 +2148,7 @@ document.getElementById("app").addEventListener("click", function(ev){
   if (el.getAttribute("data-tab")){ if (S.screen==="profile"){ flushSave(); S.screen="app"; } if (S.screen==="cycle") S.screen = "app"; S.tab = el.getAttribute("data-tab"); if (S.tab === "chat") markChatRead(); S.trackDay = null; render(); return; }
   if (el.getAttribute("data-mode")){ S.mode = el.getAttribute("data-mode"); lsSet("wo:mode", S.mode); render(); return; }
   var act = el.getAttribute("data-act"), v = el.getAttribute("data-v");
+  if (S.screen === "cycle" && !isFemale() && /^cyc/.test(act) && ["cycDay","cycMonth","cycBack"].indexOf(act) < 0) return;
   if (act === "undo"){ var uf = S.undoFn; S.undoFn = null; var tt = document.getElementById("toast"); tt.className = "toast"; clearTimeout(toastT); if (uf) uf(); return; }
   if (act === "authView"){ S.authView = v; S.authMsg = ""; render(); return; }
   if (act === "signIn" || act === "signUp" || act === "reset"){
