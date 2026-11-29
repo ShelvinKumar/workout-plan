@@ -1058,7 +1058,13 @@ function vSetup(){
 }
 
 /* Optional rest-day activities: easy movement earns bonus points (10 + 1 per 10 min, up to 20 points a day). Doesn't change streaks. */
-var EXTRA = [["walk","🚶","Walking"],["swim","🏊","Swimming"],["bike","🚴","Easy bike ride"],["yoga","🧘","Yoga / stretching"],["hike","🥾","Hike"],["sport","⚽","Sport or dancing"]];
+var EXTRA = [["walk","🚶","Walking",3.5],["swim","🏊","Swimming",6],["bike","🚴","Easy bike ride",5.5],["yoga","🧘","Yoga / stretching",2.5],["hike","🥾","Hike",6],["sport","⚽","Sport or dancing",6],["other","➕","Other",0]];
+// "Other": effort (MET) guessed from what you typed, else from how hard it felt
+var OTHER_MET = [[/garden|mow|lawn|yard|digging|weed/,4],[/clean|housework|vacuum|chores|tidy/,3],[/danc/,5],[/tennis|squash|badminton/,7],[/golf/,4.5],[/run|jog/,8],[/football|soccer|rugby|netball|touch/,7],[/basketball/,6.5],[/kayak|canoe|paddle|row/,5],[/surf/,4],[/skat|scooter/,6],[/climb|boulder/,7],[/pilates|stretch|mobility/,3],[/play|kids|park/,4],[/walk|stroll/,3.5],[/swim/,6],[/cycl|bike/,5.5],[/hike|tramp/,6],[/cricket|volleyball|frisbee/,5],[/box|martial|karate|jiu/,8]];
+function extraMet(x){ var e = EXTRA.filter(function(y){ return y[0] === x.a; })[0]; if (e && e[3]) return e[3];
+  var n = String(x.n || "").toLowerCase(); for (var i=0;i<OTHER_MET.length;i++) if (OTHER_MET[i][0].test(n)) return OTHER_MET[i][1];
+  return x.i === "light" ? 3 : (x.i === "hard" ? 6.5 : 4.5); }
+function extraKcal(x, p){ return Math.round(extraMet(x) * (p.w || 75) * (x.m || 0) / 60 / 5) * 5; }
 var EXTRA_CAP = 20;
 function extraPts(m){ return 10 + Math.min(5, Math.floor((m||0)/10)); }
 function extraToday(p){ return ((p.extra || {})[dk(S.now)]) || []; }
@@ -1067,12 +1073,20 @@ function restCard(p){
   var list = extraToday(p), got = extraDayPts(list), sel = S.xAct || "walk", mins = S.xMin || 30, h = '<div class="h2">Rest day bonus · optional</div><div class="card">';
   h += '<div class="small">Feel like moving? Do something easy and earn points. Keep it light – you should be able to chat.</div><div class="chips wrap" style="margin-top:8px">';
   EXTRA.forEach(function(x){ h += '<button data-act="xAct" data-v="'+x[0]+'" class="'+(sel===x[0]?"on":"")+'">'+x[1]+' '+esc(x[2])+'</button>'; });
-  h += '</div><div class="two" style="margin-top:8px"><select class="in" id="x_min" style="margin-right:8px">';
+  h += '</div>';
+  if (sel === "other"){
+    h += '<input class="in" id="x_name" maxlength="40" placeholder="What did you do? e.g. gardening, tennis" style="margin-top:8px" autocomplete="off">';
+    h += '<select class="in" id="x_int" style="margin-top:8px">'+opt("light","Felt light – easy breathing",S.xInt||"mod")+opt("mod","Felt moderate – breathing harder, can still talk",S.xInt||"mod")+opt("hard","Felt hard – short sentences only",S.xInt||"mod")+'</select>';
+  }
+  h += '<div class="two" style="margin-top:8px"><select class="in" id="x_min" style="margin-right:8px">';
   [10,20,30,45,60,90].forEach(function(m){ h += opt(m, m+" min", mins); });
   h += '</select><button class="btn" style="margin-top:0" data-act="xLog"'+(got >= EXTRA_CAP ? " disabled" : "")+'>'+(got >= EXTRA_CAP ? "Max points today" : "Log it")+'</button></div>';
   if (list.length){
-    list.forEach(function(x, i){ var e = EXTRA.filter(function(y){ return y[0] === x.a; })[0] || ["","✅","Activity"]; h += '<div class="mate"><span>'+e[1]+' '+esc(e[2])+' · '+x.m+' min</span><button class="link" style="margin:0" data-act="xDel" data-v="'+i+'">Remove</button></div>'; });
-    h += '<div class="small" style="color:var(--ok);font-weight:700;margin-top:4px">+'+got+' points today'+(got >= EXTRA_CAP ? " (daily max)" : "")+'</div>';
+    var kc = 0;
+    list.forEach(function(x, i){ var e = EXTRA.filter(function(y){ return y[0] === x.a; })[0] || ["","✅","Activity"], k = extraKcal(x, p); kc += k;
+      h += '<div class="mate"><span>'+e[1]+' '+esc(x.a === "other" && x.n ? x.n : e[2])+' · '+x.m+' min · ~'+k+' kcal</span><button class="link" style="margin:0" data-act="xDel" data-v="'+i+'">Remove</button></div>'; });
+    h += '<div class="small" style="color:var(--ok);font-weight:700;margin-top:4px">+'+got+' points today'+(got >= EXTRA_CAP ? " (daily max)" : "")+' · ~'+kc+' kcal burned</div>';
+    h += '<div class="small muted">Calories are a rough estimate for your weight – no need to eat them back.</div>';
   } else h += '<div class="small muted" style="margin-top:6px">10 points plus 1 for every 10 minutes, up to '+EXTRA_CAP+' a day.</div>';
   return h + '</div>';
 }
@@ -1606,11 +1620,13 @@ document.getElementById("app").addEventListener("click", function(ev){
     if (!S.offline) S.fb.update(uPath(), {fmp:fm, food:fd, at:pf.at}).catch(function(){ toast("Couldn't save – check your connection."); });
     return;
   }
-  if (act === "xAct"){ S.xAct = v; S.xMin = parseInt(val("x_min"),10) || S.xMin; render(); return; }
+  if (act === "xAct"){ S.xAct = v; S.xMin = parseInt(val("x_min"),10) || S.xMin; render(); if (v === "other"){ var xn = document.getElementById("x_name"); if (xn) xn.focus(); } return; }
   if (act === "xLog"){
     var xl = extraToday(S.profile).slice(), before = extraDayPts(xl), xm = parseInt(val("x_min"),10) || 30; S.xMin = xm;
     if (before >= EXTRA_CAP){ toast("You've hit today's bonus max – nice work!"); return; }
-    xl.push({a:S.xAct || "walk", m:xm}); saveExtra(xl); toast("+"+(extraDayPts(xl) - before)+" points – enjoy your rest day"); return;
+    var xe = {a:S.xAct || "walk", m:xm};
+    if (xe.a === "other"){ var nm = (val("x_name") || "").trim().slice(0, 40); if (!nm){ toast("Type what you did first."); var xi = document.getElementById("x_name"); if (xi) xi.focus(); return; } xe.n = nm; xe.i = val("x_int") || "mod"; S.xInt = xe.i; }
+    xl.push(xe); saveExtra(xl); toast("+"+(extraDayPts(xl) - before)+" points – enjoy your rest day"); return;
   }
   if (act === "xDel"){ var xd = extraToday(S.profile).slice(); xd.splice(+v, 1); saveExtra(xd); toast("Removed"); return; }
   if (act === "goalEdit"){ S.screen = "profile"; S.formMsg = ""; S.draft = draftFromProfile(S.profile); S.saveState = "saved"; S.saveMsg = ""; render(); var g = document.getElementById("f_gw"); if (g){ g.scrollIntoView({block:"center"}); } return; }
