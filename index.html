@@ -239,6 +239,22 @@ var LIB = {
   fin_g:{n:"Finisher: bike steady",s:[1,1,1],r:["10 min","10 min","12 min"],rest:[0,0,0],c:["Steady pace – breathing harder but can still talk","Cool down for the last 2 minutes"]}
 };
 
+/* Technique videos: only credible sources (Mayo Clinic, NASM, Concept2, Life Fitness, licensed clinicians). No good video = no link. */
+var MC = "https://www.mayoclinic.org/healthy-lifestyle/fitness/multimedia/", YT = "https://www.youtube.com/watch?v=";
+var VIDEOS = {
+  pushup:[YT+"0JUrOH--Kdk",YT+"WDIpL0pjun0",YT+"DBz85WuXqMk"], pushup_h:[YT+"0JUrOH--Kdk",YT+"WDIpL0pjun0",YT+"WDIpL0pjun0"],
+  chairdip:YT+"WVeZDBhZwLA", kickback:MC+"triceps-kickback/vid-20084667",
+  squat:[MC+"squat/vid-20084663",MC+"squat/vid-20084663",YT+"tZSYZdtbONc"], boxsquat:MC+"squat/vid-20084663",
+  lunge:[MC+"lunge/vid-20084662",MC+"lunge/vid-20084662",YT+"zeIuh_wc0Qk"], plank:YT+"mwlp75MS6Rg", calf:MC+"calf-raise/vid-20084681",
+  deadbug:YT+"bxn9FBrt4-A", climbers:YT+"ELCyvGG8RHA", climbers_c:YT+"ELCyvGG8RHA", burpee:YT+"OO7-dWIy0W8", wallsit:YT+"pjbGm5EQd1s",
+  chestpress:MC+"chest-press/vid-20084687", shoulderpress:YT+"ef-hOkkRuY0", facepull:YT+"eTCBSFlCJ_s",
+  legpress:MC+"leg-press/vid-20084684", legpress_k:MC+"leg-press/vid-20084684", legext:MC+"knee-extension/vid-20084686",
+  abcrunch:YT+"3h2dF58DLuc", pecdeck:YT+"ON8kg47QpOY", legcurl:MC+"seated-hamstring-curl/vid-20084685", rower:YT+"4zWu1yuJ0_g"
+};
+var VIDEOS_LOW = {squat:MC+"squat/vid-20084663"};
+for (var vk in VIDEOS) if (LIB[vk]) LIB[vk].v = VIDEOS[vk];
+for (var vl in VIDEOS_LOW) if (LIB[vl]) LIB[vl].vni = VIDEOS_LOW[vl];
+
 var WK = {
   A:{name:"Full Body A",focus:"Chest · Shoulders · Triceps · Legs · Core",color:"#2f6fed",train:1,
     home:["warm_h","pushup","pike","chairdip","squat","lunge","plank"],
@@ -333,7 +349,7 @@ function inst(id, p, mode, ph){
   if (lowImpactStart(p) && ph === 0 && rest) rest += 15;
   var seed = null;
   if (x.load){ var sf = p.sex==="male" ? 1 : (p.sex==="female" ? 0.75 : 0.875); seed = roundStep(x.load[EXPI[p.exp]||0] * p.w * sf, p.units, 0); }
-  return {id:rid, key:(mode==="gym"?"g_":"h_")+rid, name:name, sets:sets, reps:reps, rest:rest, c:x.c, v:x.v||"", load:!!x.load, seed:seed, warm:!!x.warm};
+  return {id:rid, key:(mode==="gym"?"g_":"h_")+rid, name:name, sets:sets, reps:reps, rest:rest, c:x.c, v:((lowImp && x.ni && x.vni) ? pick(x.vni, pv) : (x.v ? pick(x.v, pv) : "")), load:!!x.load, seed:seed, warm:!!x.warm};
 }
 function session(p, wid, mode, ph){
   var w = WK[wid] || WK.rest, ids = (w[mode] || []).slice();
@@ -617,7 +633,7 @@ function howCards(info, label){
     h += '<div class="card how"><h3>'+esc(e.name)+'</h3><span class="presc">'+esc(presc(e))+'</span>'+(sg?'<div class="sugg" style="margin:-2px 0 8px">'+esc(sg)+'</div>':'')+'<ol>';
     e.c.forEach(function(c){ h += '<li>'+esc(c)+'</li>'; });
     h += '</ol>';
-    if (e.v) h += '<a class="vid" href="'+esc(e.v)+'" target="_blank" rel="noopener">▶ Watch the technique</a>';
+    if (e.v) h += '<a class="vid" href="'+esc(e.v)+'" target="_blank" rel="noopener">▶ Watch the technique'+(e.v.indexOf("mayoclinic")>=0?" · Mayo Clinic":"")+'</a>';
     h += '</div>';
   });
   return h;
