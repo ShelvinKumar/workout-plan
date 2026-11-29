@@ -206,7 +206,7 @@ label.f{display:block;font-size:13px;font-weight:600;color:var(--muted);margin:1
 .hbtns{display:flex}
 .hbtns .iconbtn{margin-left:8px;position:relative}
 .hbtns{align-items:center}
-.cycbtn{border:0;border-radius:999px;padding:8px 12px;background:rgba(255,255,255,.16);color:#fff;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.cycbtn{border:0;border-radius:12px;width:40px;height:40px;padding:0;display:inline-flex;align-items:center;justify-content:center;background:rgba(255,255,255,.14);color:#fff;font-size:19px;line-height:1;cursor:pointer}
 .cycbtn.on{background:#fff;color:#a61e4d}
 .app.bare .cycbtn{display:none!important}
 .backbtn{border:0;background:none;color:var(--accent);font:inherit;font-weight:700;font-size:15px;padding:4px 0 10px;cursor:pointer}
@@ -233,7 +233,7 @@ label.f{display:block;font-size:13px;font-weight:600;color:var(--muted);margin:1
 .calnav{border:0;background:var(--chip);color:var(--text);width:34px;height:34px;border-radius:50%;font-size:20px;cursor:pointer}
 .calgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
 .calw{text-align:center;font-size:12px;font-weight:700;opacity:.6}
-.cald{position:relative;aspect-ratio:1/1;border:0;border-radius:50%;background:none;color:var(--text);font:inherit;font-size:14px;cursor:pointer;padding:0}
+.cald{position:relative;aspect-ratio:1/1;touch-action:manipulation;-webkit-user-select:none;user-select:none;border:0;border-radius:50%;background:none;color:var(--text);font:inherit;font-size:14px;cursor:pointer;padding:0}
 .cald.per{background:#e64980;color:#fff;font-weight:700}
 .cald.spot{background:#fcc2d7}
 .cald.pred{background:#fff0f6;color:#c2255c;border:2px dashed #f783ac}
@@ -261,6 +261,9 @@ label.f{display:block;font-size:13px;font-weight:600;color:var(--muted);margin:1
 .tabs button.on{color:var(--accent)}
 .toast{position:absolute;left:50%;bottom:86px;-webkit-transform:translateX(-50%);transform:translateX(-50%);background:#222;color:#fff;padding:9px 14px;border-radius:10px;font-size:14px;opacity:0;pointer-events:none;-webkit-transition:opacity .25s;transition:opacity .25s;z-index:30;max-width:90%;text-align:center}
 .toast.show{opacity:.95}
+.toast.undo{pointer-events:auto;display:flex;align-items:center;gap:12px;white-space:nowrap}
+.undobtn{border:0;background:none;color:#8ab4ff;font:inherit;font-weight:800;padding:6px 4px;cursor:pointer}
+.cycdel{border:0;background:none;color:#c92a2a;font:inherit;font-size:13px;font-weight:700;padding:4px 0 4px 10px;cursor:pointer}
 </style>
 </head>
 <body>
@@ -268,7 +271,7 @@ label.f{display:block;font-size:13px;font-weight:600;color:var(--muted);margin:1
   <header class="band">
     <div class="band-top">
       <div><h1 id="title">Workout Plan</h1><div class="sub" id="sub"></div></div>
-      <div class="hbtns"><button class="cycbtn" id="cycBtn" data-act="cycle" style="display:none">🩸 Periods</button>
+      <div class="hbtns"><button class="cycbtn" id="cycBtn" data-act="cycle" aria-label="Periods" title="Periods" style="display:none">🩸</button>
       <button class="iconbtn" id="meBtn" data-act="me" aria-label="My profile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg></button></div>
     </div>
     <div class="seg" id="modeSeg"><button data-mode="gym">Gym</button><button data-mode="home">Home</button></div>
@@ -611,7 +614,7 @@ function lastWeighIn(p){ var l = p.wlog || []; return l.length ? l[l.length-1] :
 
 /* ================= Data store ================= */
 function cachePut(){ if (S.user && S.profile) lsSet("wo:cache", JSON.stringify({uid:S.user.uid, email:S.user.email, profile:S.profile})); }
-function cacheClear(){ lsDel("wo:cache"); var ks=[]; try{ for (var i=0;i<localStorage.length;i++){ var k=localStorage.key(i); if (k && k.indexOf("wo:t:")===0) ks.push(k); } }catch(e){} ks.forEach(lsDel); }
+function cacheClear(){ lsDel("wo:cache"); var ks=[]; try{ for (var i=0;i<localStorage.length;i++){ var k=localStorage.key(i); if (k && (k.indexOf("wo:t:")===0 || k.indexOf("wo:cyc:")===0)) ks.push(k); /* period logs never stay on the device after sign-out */ } }catch(e){} ks.forEach(lsDel); }
 var unsubs = [];
 function unsubAll(){ unsubs.forEach(function(u){ try{u();}catch(e){} }); unsubs = []; }
 function uPath(rest){ return "users/"+S.user.uid+(rest||""); }
@@ -1279,6 +1282,7 @@ function cycSubscribe(){
   S.cycUnsub = S.fb.sub(uPath("/cycle/main"), function(d){ S.cyc = d || {mode:"natural", logs:{}}; lsSet("wo:cyc:"+S.user.uid, JSON.stringify(S.cyc)); syncHist(); softRender(); }, function(){});
   unsubs.push(function(){ if (S.cycUnsub){ S.cycUnsub(); S.cycUnsub = null; } });
 }
+function isYmd(x){ return typeof x === "string" && /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(x); }
 function fmtFull(d){ return DAY_NAMES[dayIdx(d)]+" "+fmt(d); }
 function chipRow(field, opts, cur, multi){
   var h = '<div class="chips wrap">';
@@ -1404,7 +1408,7 @@ function cycHero(r){
 function vCyclePartner(){
   var h = '<button class="backbtn" data-act="cycBack">‹ Back to workouts</button>', mates = (S.team ? teamMates() : []).filter(function(m){ return m.em !== myEmail(); }), any = false;
   mates.forEach(function(m){
-    if (!m.per) return; any = true; var p = m.per;
+    if (!m.per || typeof m.per !== "object") return; var p = {s:isYmd(m.per.s) ? m.per.s : null, e:isYmd(m.per.e) ? m.per.e : null, n:isYmd(m.per.n) ? m.per.n : null}; if (!p.n && !(p.s && p.e)) return; any = true;
     h += '<div class="card cychero">';
     if (p.s && p.e && S.now >= parseYmd(p.s) && S.now <= parseYmd(p.e)){
       var dd = daysBetween(parseYmd(p.s), S.now) + 1;
@@ -1430,7 +1434,7 @@ function vCycle(){
     var dn2 = daysBetween(S.now, r.next); if (r.patterns && r.patterns.length && dn2 >= 0 && dn2 <= 4) h += '<div class="note" style="text-align:left">Heads-up: you often get '+esc(r.patterns.map(symName).join(", "))+' in the days before your period.</div>';
   }
   if (r.start && !r.stale && r.mode !== "natural") h += '<div class="diag"><b>Symptom-logging mode</b><div class="small">Predictions are off because '+esc((CYC_MODES.filter(function(m){ return m[0] === mode; })[0] || ["",""])[1].toLowerCase())+' changes natural ovulation. Keep logging – the history still helps you and your doctor.</div></div>';
-  h += '<div class="card">'+cycCalendar(r, logs)+'<div class="small muted" style="margin-top:6px">Tap a day to log it.</div></div>';
+  h += '<div class="card">'+cycCalendar(r, logs)+'<div class="small muted" style="margin-top:6px">Tap a day to log it · double-tap a logged day to remove it.</div></div>';
   if (r.phase && CYC_PHASES[r.phase] && !r.stale){ var ph = CYC_PHASES[r.phase]; h += '<div class="h2">'+esc(ph[0])+'</div><div class="card"><div class="small">'+esc(ph[1])+'</div><div class="small" style="margin-top:6px"><b>Training:</b> '+esc(ph[2])+'</div></div>'; }
   var fut = cycFuture(r, 6);
   if (fut.length){
@@ -1452,7 +1456,7 @@ function vCycle(){
   h += '<label class="f">Symptoms</label>'+chipRow("s", CYC_SYM, q.s, true);
   h += '<label class="f">Mood</label>'+chipRow("mo", CYC_MOOD, q.mo);
   h += '<label class="f">Energy</label>'+chipRow("e", CYC_ENERGY, q.e);
-  h += '<div class="small muted" style="margin-top:6px">Saved as you tap. Tap a selected option again to clear it.</div></div>';
+  h += '<div class="small muted" style="margin-top:6px">Saved as you tap. Tap a selected option again to clear it.</div>'+(Object.keys(q).length ? '<button class="btn ghost" data-act="cycClearDay">Clear everything logged for '+(dk2 === ymd(S.now) ? 'today' : fmtFull(d))+'</button>' : '')+'</div>';
   // chart
   if (r.start && !r.stale){ h += '<div class="h2">This cycle\'s temperature</div><div class="card">'+bbtChart(logs, r);
     h += '<div class="small muted" style="margin-top:6px">Three days in a row at least 0.2 °C above your previous six readings confirms ovulation. A sharp drop near the end of the cycle means your period is close.</div></div>'; }
@@ -1468,8 +1472,8 @@ function vCycle(){
   // history
   if (r.hist.length){
     h += '<div class="h2">Cycle history</div><div class="card">';
-    r.hist.slice(-8).reverse().forEach(function(c){ h += '<div class="kv"><span>'+fmtFull(c.start)+' '+c.start.getFullYear()+'</span><b>'+(c.len ? c.len+'-day cycle' : 'Current')+' · '+c.plen+'-day period'+(c.ovu ? ' · ovulated '+fmt(c.ovu) : '')+'</b></div>'; });
-    h += '<div class="small muted" style="margin-top:6px">Take a screenshot of this list for medical appointments.</div></div>';
+    r.hist.slice(-8).reverse().forEach(function(c){ h += '<div class="kv"><span>'+fmtFull(c.start)+' '+c.start.getFullYear()+'</span><b>'+(c.len ? c.len+'-day cycle' : 'Current')+' · '+c.plen+'-day period'+(c.ovu ? ' · ovulated '+fmt(c.ovu) : '')+'</b><button class="cycdel" data-act="cycDelPeriod" data-v="'+ymd(c.start)+'" aria-label="Remove this period">Remove</button></div>'; });
+    h += '<div class="small muted" style="margin-top:6px">Logged a period by mistake? Tap Remove next to it. Take a screenshot of this list for medical appointments.</div></div>';
   }
   // bleeding guide
   h += '<div class="h2">Is this my period?</div><div class="card">';
@@ -1533,7 +1537,7 @@ function vProgress(){
   if (S.team){
     var mates = teamMates(), wk = weekKey(mondayOf(S.now)), wkDone = 0, wkPlan = 0, per = rewardPeriod(S.now), prevK = rewardPeriod(addDays(per.start, -1)).k, pd = 0, pp = 0, qd = 0, qp = 0;
     mates.forEach(function(m){ if (m.wk === wk){ wkDone += m.d||0; wkPlan += m.p||0; } if (m.rp && m.rp.k === per.k){ pd += m.rp.d||0; pp += m.rp.p||0; } if (m.rq && m.rq.k === prevK){ qd += m.rq.d||0; qp += m.rq.p||0; } });
-    mates.forEach(function(m){ if (!m.per || !m.per.s || m.em === myEmail()) return; var ps = parseYmd(m.per.s), pe = parseYmd(m.per.e); if (S.now < addDays(ps, -1) || S.now > pe) return;
+    mates.forEach(function(m){ if (!m.per || !isYmd(m.per.s) || !isYmd(m.per.e) || m.em === myEmail()) return; var ps = parseYmd(m.per.s), pe = parseYmd(m.per.e); if (S.now < addDays(ps, -1) || S.now > pe) return;
       h += '<div class="perbanner"><b>🩸 '+esc(m.name)+' – period week</b><span>'+DAY_NAMES[dayIdx(ps)]+' '+fmt(ps)+' → '+DAY_NAMES[dayIdx(pe)]+' '+fmt(pe)+'</span></div>'; });
     h += '<div class="h2">Team goal</div><div class="card">';
     h += '<div class="row"><b>This week together</b><span class="small muted">'+wkDone+' / '+wkPlan+' sessions</span></div><div class="bar"><i style="width:'+(wkPlan?Math.round(Math.min(1,wkDone/wkPlan)*100):0)+'%"></i></div>';
@@ -1834,6 +1838,7 @@ function vBody(){
   }
   h += weightChart(p, ts);
   h += '<div class="two" style="margin-top:10px"><input class="in" id="trk_w" type="number" inputmode="decimal" step="0.1" placeholder="Weight ('+(imp?"lb":"kg")+')"><button class="btn" style="margin-top:0" data-act="logWeight" data-v="trk_w">Log</button></div>';
+  var wlT = p.wlog || []; if (wlT.length && wlT[wlT.length-1].d === ymd(S.now)) h += '<button class="link" data-act="wDelToday">Remove today\'s weigh-in ('+wlT[wlT.length-1].kg+' kg)</button>';
   h += '<div class="small muted" style="margin-top:6px">Weigh in 3+ times a week at the same time: in the morning, after the bathroom, before eating or drinking. One day\'s jump is usually water – the trend line shows the real change.</div></div>';
   // Food today
   var left = ct.t - food;
@@ -1920,6 +1925,7 @@ function vProfile(){
   h += '<div class="h2">Body weight</div><div class="card"><div class="kv"><span>Current</span><b>'+fmtW(p.w,p.units)+'</b></div>';
   h += '<div class="kv"><span>Last updated</span><b>'+(lw?fmt(parseYmd(lw.d)):"–")+'</b></div>';
   h += '<div class="two" style="margin-top:8px"><input class="in" id="wlog_in" type="number" inputmode="decimal" step="0.1" placeholder="Today ('+(imp?"lb":"kg")+')"><button class="btn" style="margin-top:0" data-act="logWeight">Log</button></div>';
+  var wlL = p.wlog || []; if (wlL.length && wlL[wlL.length-1].d === ymd(S.now)) h += '<button class="link" data-act="wDelToday">Remove today\'s weight ('+wlL[wlL.length-1].kg+' kg)</button>';
   h += '<div class="small muted" style="margin-top:6px">Update every 1–2 weeks, in the morning before eating.</div></div>';
   h += '<div class="h2">Daily energy estimate</div><div class="card">';
   h += '<div class="kv"><span>Resting burn (BMR)</span><b>'+n.bmr+' kcal</b></div><div class="kv"><span>With your training (×'+n.af+')</span><b>'+n.tdee+' kcal</b></div>';
@@ -1970,6 +1976,23 @@ function formIdle(){ return (S.screen === "setup" || S.screen === "profile") && 
 document.addEventListener("focusout", function(){ setTimeout(function(){ if (S.pendingRender && (!busy() || formIdle())) render(); }, 60); });
 document.addEventListener("pause", function(){ setTimeout(function(){ if (S.pendingRender && !busy()) render(); }, 60); }, true);
 var toastT;
+// Toast with an Undo button – every "oops" can be reversed for a few seconds
+function undoToast(msg, fn){
+  var t = document.getElementById("toast"); S.undoFn = fn;
+  t.innerHTML = '<span>'+esc(msg)+'</span><button class="undobtn" data-act="undo">Undo</button>'; t.className = "toast show undo";
+  clearTimeout(toastT); toastT = setTimeout(function(){ t.className = "toast"; S.undoFn = null; }, 6000);
+}
+// Snapshot profile fields so a mistaken entry can be put back exactly as it was
+function profUndo(fields){
+  var snap = {}; fields.forEach(function(f){ snap[f] = S.profile[f] === undefined ? null : JSON.parse(JSON.stringify(S.profile[f])); });
+  return function(){
+    var up = {at:Date.now()}; fields.forEach(function(f){ S.profile[f] = snap[f]; up[f] = snap[f]; });
+    S.profile.at = up.at; cachePut(); render(); toast("Undone");
+    if (!S.offline) S.fb.update(uPath(), up).catch(function(){ toast("Couldn't save – check your connection."); });
+  };
+}
+function cycSnap(){ return JSON.stringify(cycLogs()); }
+function cycRestore(js){ S.cyc = S.cyc || {mode:"natural"}; S.cyc.logs = JSON.parse(js); cycSave(S.now, {}); toast("Undone"); }
 function toast(msg){ var t = document.getElementById("toast"); t.textContent = msg; t.className = "toast show"; clearTimeout(toastT); toastT = setTimeout(function(){ t.className = "toast"; }, 2800); }
 
 /* ================= Actions ================= */
@@ -1995,6 +2018,7 @@ document.getElementById("app").addEventListener("click", function(ev){
   if (el.getAttribute("data-tab")){ if (S.screen==="profile"){ flushSave(); S.screen="app"; } if (S.screen==="cycle") S.screen = "app"; S.tab = el.getAttribute("data-tab"); if (S.tab === "chat") markChatRead(); S.trackDay = null; render(); return; }
   if (el.getAttribute("data-mode")){ S.mode = el.getAttribute("data-mode"); lsSet("wo:mode", S.mode); render(); return; }
   var act = el.getAttribute("data-act"), v = el.getAttribute("data-v");
+  if (act === "undo"){ var uf = S.undoFn; S.undoFn = null; var tt = document.getElementById("toast"); tt.className = "toast"; clearTimeout(toastT); if (uf) uf(); return; }
   if (act === "authView"){ S.authView = v; S.authMsg = ""; render(); return; }
   if (act === "signIn" || act === "signUp" || act === "reset"){
     var em = (val("a_em")||"").trim(), pw = val("a_pw")||"";
@@ -2015,8 +2039,8 @@ document.getElementById("app").addEventListener("click", function(ev){
   if (act === "cycle"){ if (!showCyc()) return; if (S.screen === "profile") flushSave(); if (S.screen === "cycle"){ S.screen = "app"; render(); return; } S.screen = "cycle"; S.cycDate = null; if (isFemale()) cycSubscribe(); render(); return; }
   if (act === "cycShare"){ S.cyc = S.cyc || {mode:"natural", logs:{}}; S.cyc.share = S.cyc.share === false; S.lastShared = null; cycSave(S.now, {}); toast(S.cyc.share ? "Your team can now see your period dates" : "Period dates are private again"); return; }
   if (act === "cycMonth"){ var cm = S.cycMonth || new Date(S.now.getFullYear(), S.now.getMonth(), 1); S.cycMonth = new Date(cm.getFullYear(), cm.getMonth() + (+v), 1); render(); return; }
-  if (act === "cycStart"){ cycSave(S.now, {f:"med"}); S.cycDate = null; toast("Period logged – day 1"); return; }
-  if (act === "cycEnd"){ var lq = cycLogs()[ymd(S.now)]; if (lq && fullFlow(lq.f)) cycSave(S.now, {f:"spot"}); toast("Got it – period ended"); return; }
+  if (act === "cycStart"){ var sn0 = cycSnap(); cycSave(S.now, {f:"med"}); S.cycDate = null; undoToast("Period logged – day 1", function(){ cycRestore(sn0); }); return; }
+  if (act === "cycEnd"){ var sn1 = cycSnap(), lq = cycLogs()[ymd(S.now)]; if (lq && fullFlow(lq.f)) cycSave(S.now, {f:"spot"}); undoToast("Got it – period ended", function(){ cycRestore(sn1); }); return; }
   if (act === "cycPast"){ S.cycPastOpen = !S.cycPastOpen; render(); return; }
   if (act === "cycPastSave"){
     var ps = val("cyc_ps"), pe = val("cyc_pe"); if (!ps){ toast("Pick the start date."); return; }
@@ -2024,10 +2048,18 @@ document.getElementById("app").addEventListener("click", function(ev){
     if (b0 < a0 || daysBetween(a0, b0) > 12 || b0 > S.now){ toast("Check the dates – a period is usually 2–10 days."); return; }
     var lg = JSON.parse(JSON.stringify(cycLogs()));
     for (var t0 = a0; t0 <= b0; t0 = addDays(t0, 1)){ var kk0 = ymd(t0), cur0 = lg[kk0] || {}; if (!fullFlow(cur0.f)) cur0.f = (+t0 === +a0 || daysBetween(a0, t0) === 1) ? "heavy" : "med"; lg[kk0] = cur0; }
-    S.cyc = S.cyc || {mode:"natural"}; S.cyc.logs = lg; S.cycPastOpen = false; cycSave(a0, {}); toast("Period added: "+fmt(a0)+" – "+fmt(b0)); return;
+    var sn2 = cycSnap(); S.cyc = S.cyc || {mode:"natural"}; S.cyc.logs = lg; S.cycPastOpen = false; cycSave(a0, {}); undoToast("Period added: "+fmt(a0)+" – "+fmt(b0), function(){ cycRestore(sn2); }); return;
   }
   if (act === "cycBack"){ S.screen = "app"; render(); return; }
-  if (act === "cycDay"){ S.cycDate = parseYmd(v); render(); return; }
+  if (act === "cycDay"){
+    // Double-tap (or double-click) a calendar day to remove whatever was logged on it – undo available
+    var nowT = Date.now(), lt = S.lastDayTap; S.lastDayTap = {v:v, t:nowT};
+    if (lt && lt.v === v && nowT - lt.t < 450 && cycLogs()[v]){
+      S.lastDayTap = null; var sn8 = cycSnap(), lg8 = JSON.parse(sn8); delete lg8[v]; S.cyc.logs = lg8; S.cycDate = parseYmd(v); cycSave(S.now, {});
+      undoToast("Removed "+fmtFull(parseYmd(v)), function(){ cycRestore(sn8); }); return;
+    }
+    S.cycDate = parseYmd(v); render(); if (cycLogs()[v] && !S.dayTip){ S.dayTip = true; toast("Tip: double-tap a day to remove it"); } return;
+  }
   if (act === "cycSet"){
     var cd = S.cycDate || S.now, cq = cycLogs()[ymd(cd)] || {}, f2 = el.getAttribute("data-f"), patch = {};
     if (el.getAttribute("data-multi")){ var arr = (cq[f2] || []).slice(), ix = arr.indexOf(v); if (ix >= 0) arr.splice(ix, 1); else arr.push(v); patch[f2] = arr; }
@@ -2037,10 +2069,16 @@ document.getElementById("app").addEventListener("click", function(ev){
   }
   if (act === "cycTemp"){
     var tv = parseFloat(val("cyc_t")); if (!(tv >= 34 && tv <= 39)){ toast("Enter your temperature in °C, e.g. 36.45"); return; }
-    cycSave(S.cycDate || S.now, {t:Math.round(tv*100)/100}); toast("Temperature saved"); return;
+    var sn3 = cycSnap(); cycSave(S.cycDate || S.now, {t:Math.round(tv*100)/100}); undoToast("Temperature saved", function(){ cycRestore(sn3); }); return;
   }
-  if (act === "cycFirst"){ var fd0 = val("cyc_first"); if (!fd0 || parseYmd(fd0) > S.now){ toast("Pick the date your last period started."); return; } cycSave(parseYmd(fd0), {f:"med"}); toast("Saved – predictions are ready"); return; }
-  if (act === "cycWork"){ cycSave(S.now, {w:v === cycChoiceToday() ? null : v}); toast(v === "light" ? "Light movement today" : (v === "rest" ? "Rest day – enjoy it" : "Normal workout, a bit easier")); return; }
+  if (act === "cycFirst"){ var fd0 = val("cyc_first"); if (!fd0 || parseYmd(fd0) > S.now){ toast("Pick the date your last period started."); return; } var sn4 = cycSnap(); cycSave(parseYmd(fd0), {f:"med"}); undoToast("Saved – predictions are ready", function(){ cycRestore(sn4); }); return; }
+  if (act === "cycWork"){ var sn5 = cycSnap(); cycSave(S.now, {w:v === cycChoiceToday() ? null : v}); undoToast(v === "light" ? "Light movement today" : (v === "rest" ? "Rest day – enjoy it" : "Normal workout, a bit easier"), function(){ cycRestore(sn5); }); return; }
+  if (act === "cycClearDay"){ var sn6 = cycSnap(), cdk = ymd(S.cycDate || S.now), lg6 = JSON.parse(sn6); delete lg6[cdk]; S.cyc.logs = lg6; cycSave(S.now, {}); undoToast("Cleared "+fmtFull(parseYmd(cdk)), function(){ cycRestore(sn6); }); return; }
+  if (act === "cycDelPeriod"){
+    var sn7 = cycSnap(), lg7 = JSON.parse(sn7), st7 = parseYmd(v), nxt7 = cycStarts(lg7).filter(function(d){ return d > v; })[0];
+    for (var i7 = 0; i7 < 14; i7++){ var k7 = ymd(addDays(st7, i7)); if (nxt7 && k7 >= nxt7) break; var q7 = lg7[k7]; if (q7 && (fullFlow(q7.f) || q7.f === "spot")){ delete q7.f; delete q7.w; if (!Object.keys(q7).length) delete lg7[k7]; } }
+    S.cyc.logs = lg7; cycSave(S.now, {}); undoToast("Period from "+fmtFull(st7)+" removed", function(){ cycRestore(sn7); }); return;
+  }
   if (act === "cycClear"){
     if (!window.confirm("Delete all your period and cycle logs? This can't be undone.")) return;
     S.cyc = {mode:"natural", logs:{}}; lsDel("wo:cyc:"+S.user.uid); syncHist(); render(); toast("Cycle data deleted");
@@ -2064,16 +2102,16 @@ document.getElementById("app").addEventListener("click", function(ev){
     if (before >= EXTRA_CAP){ toast("You've hit today's bonus max – nice work!"); return; }
     var xe = {a:S.xAct || "walk", m:xm};
     if (xe.a === "other"){ var nm = (val("x_name") || "").trim().slice(0, 40); if (!nm){ toast("Type what you did first."); var xi = document.getElementById("x_name"); if (xi) xi.focus(); return; } xe.n = nm; xe.i = val("x_int") || "mod"; S.xInt = xe.i; }
-    xl.push(xe); saveExtra(xl); toast("+"+(extraDayPts(xl) - before)+" points – enjoy your rest day"); return;
+    var ux = profUndo(["extra"]); xl.push(xe); saveExtra(xl); undoToast("+"+(extraDayPts(xl) - before)+" points – enjoy your rest day", ux); return;
   }
-  if (act === "xDel"){ var xd = extraToday(S.profile).slice(); xd.splice(+v, 1); saveExtra(xd); toast("Removed"); return; }
+  if (act === "xDel"){ var ux2 = profUndo(["extra"]), xd = extraToday(S.profile).slice(); xd.splice(+v, 1); saveExtra(xd); undoToast("Removed", ux2); return; }
   if (act === "goalEdit"){ S.screen = "profile"; S.formMsg = ""; S.draft = draftFromProfile(S.profile); S.saveState = "saved"; S.saveMsg = ""; render(); var g = document.getElementById("f_gw"); if (g){ g.scrollIntoView({block:"center"}); } return; }
   if (act === "feel"){ Store.saveProfile({feel:{at:ymd(S.now), v:v}, at:Date.now()}); return; }
   if (act === "stepsSet"){
     var sn = parseInt(val("trk_s"), 10); if (!(sn >= 0 && sn <= 100000)){ toast("Enter your steps (0–100,000)."); return; }
-    var sm = JSON.parse(JSON.stringify(S.profile.steps || {})), sk = dk(S.now), scut = dk(addDays(S.now, -70)); sm[sk] = sn; if (!sn) delete sm[sk];
+    var us = profUndo(["steps"]), sm = JSON.parse(JSON.stringify(S.profile.steps || {})), sk = dk(S.now), scut = dk(addDays(S.now, -70)); sm[sk] = sn; if (!sn) delete sm[sk];
     for (var smk in sm) if (sm.hasOwnProperty(smk) && smk < scut) delete sm[smk];
-    S.profile.steps = sm; S.profile.at = Date.now(); cachePut(); render(); toast("Steps saved");
+    S.profile.steps = sm; S.profile.at = Date.now(); cachePut(); render(); undoToast("Steps saved", us);
     if (!S.offline) S.fb.update(uPath(), {steps:sm, at:S.profile.at}).catch(function(){ toast("Couldn't save – check your connection."); });
     return;
   }
@@ -2101,13 +2139,13 @@ document.getElementById("app").addEventListener("click", function(ev){
     return;
   }
   if (act === "foodAdd" || act === "foodClr" || act === "water"){
-    var fld = act === "water" ? "water" : "food", key = dk(S.now), mp = JSON.parse(JSON.stringify(S.profile[fld] || {})), cutK = dk(addDays(S.now, -70));
+    var fld = act === "water" ? "water" : "food", uf2 = profUndo([fld]), key = dk(S.now), mp = JSON.parse(JSON.stringify(S.profile[fld] || {})), cutK = dk(addDays(S.now, -70));
     if (act === "foodAdd"){ var kc = parseInt(val("trk_f"), 10); if (!(kc > 0 && kc <= 5000)){ toast("Enter the calories (1–5000)."); return; } mp[key] = Math.min(15000, (mp[key] || 0) + kc); }
     else if (act === "foodClr") delete mp[key];
     else { mp[key] = Math.max(0, Math.min(10000, (mp[key] || 0) + parseInt(v, 10))); if (!mp[key]) delete mp[key]; }
     for (var mk in mp) if (mp.hasOwnProperty(mk) && mk < cutK) delete mp[mk];
     S.profile[fld] = mp; S.profile.at = Date.now(); cachePut(); render();
-    if (act === "foodAdd") toast("Added"); 
+    if (act === "foodAdd") undoToast("Added "+kc+" kcal", uf2); else if (act === "foodClr") undoToast("Today's food cleared", uf2); else undoToast((+v > 0 ? "+" : "−")+Math.abs(+v)+" ml water", uf2);
     var up = {at:S.profile.at}; up[fld] = mp;
     if (!S.offline) S.fb.update(uPath(), up).catch(function(){ toast("Couldn't save – check your connection."); });
     return;
@@ -2160,15 +2198,21 @@ document.getElementById("app").addEventListener("click", function(ev){
     for (var key in T2) if (T2.hasOwnProperty(key) && key.indexOf(pre)===0) rm.push(key);
     Store.clearTicks(c.key, rm);
   }
+  else if (act === "wDelToday"){
+    var uw2 = profUndo(["w", "wlog"]), wl2 = (S.profile.wlog || []).slice();
+    if (wl2.length && wl2[wl2.length-1].d === ymd(S.now)) wl2.pop(); else return;
+    var ch2 = {wlog:wl2, at:Date.now()}; if (wl2.length) ch2.w = wl2[wl2.length-1].kg;
+    Store.saveProfile(ch2).then(function(){ undoToast("Today's weight removed", uw2); });
+  }
   else if (act === "logWeight"){
     var raw = parseFloat(val(v || "wlog_in")), kg = false ? raw/2.20462 : raw;
     if (!(kg >= 30 && kg <= 300)){ toast("Check the weight."); return; }
     kg = Math.round(kg*10)/10;
-    var wl = (S.profile.wlog || []).slice(); var today = ymd(S.now);
+    var uw = profUndo(["w", "wlog"]), wl = (S.profile.wlog || []).slice(); var today = ymd(S.now);
     if (wl.length && wl[wl.length-1].d === today) wl[wl.length-1].kg = kg; else wl.push({d:today, kg:kg});
     if (S.draft) S.draft.w = kg;
     var fw = document.getElementById("f_w"); if (fw) fw.value = false ? Math.round(kg*2.20462*10)/10 : kg;
-    Store.saveProfile({w:kg, wlog:wl.slice(-150), at:Date.now()}).then(function(){ toast("Weight logged"); });
+    Store.saveProfile({w:kg, wlog:wl.slice(-150), at:Date.now()}).then(function(){ undoToast("Weight logged: "+kg+" kg", uw); });
   }
   else if (act === "changePw"){
     if (S.offline || !S.fb){ toast("You need to be online."); return; }
